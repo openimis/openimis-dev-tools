@@ -1,5 +1,6 @@
 import { baseline } from '../support/baseline';
 import { TIMEOUTS } from '../support/constants';
+import { JOURNAL_ENTRY } from '../support/mui';
 
 // UAT "Benefits and Claims / Claim / Review": the Reviews page (filters, random and
 // amount based selection, review and feedback status changes, processing) and the
@@ -362,7 +363,11 @@ const selectRows = (codes) => {
   cy.contains(`Selected ${codes.length} claim(s)`).should('exist');
 };
 
-const journalFirst = () => cy.get('.MuiDrawer-paperAnchorRight li.jrnlItem', { timeout: TIMEOUTS.SERVER_RESULT }).first();
+// Collapsed, the journal shows status icons only (fe-core #397): open it to read an entry.
+const journalFirst = () => {
+  cy.openJournal();
+  return cy.get(JOURNAL_ENTRY, { timeout: TIMEOUTS.SERVER_RESULT }).first();
+};
 
 const expectJournal = (label) => {
   journalFirst().should('contain', label);

@@ -1,5 +1,6 @@
 import { routeFor } from '../routes';
 import { baseline } from '../baseline';
+import { PICKER_DAY, PICKER_DAY_OUTSIDE_MONTH } from '../mui';
 const SELECTORS = {
     listbox: '[role="listbox"]',
     option: '[role="option"]',
@@ -309,8 +310,9 @@ export function claimCommands() {
             .find('button[aria-label*="Choose date"]')
             .click();
 
-        cy.get('.MuiPickersDay-root:not(.MuiPickersDay-hidden)')
-            .contains('button', String(day))
+        cy.get(`.MuiPickerPopper-root ${PICKER_DAY}`)
+            .not(PICKER_DAY_OUTSIDE_MONTH)
+            .contains(new RegExp(`^${day}$`))
             .click();
     });
 

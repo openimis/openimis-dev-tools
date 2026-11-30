@@ -4,6 +4,7 @@
 // that appeared in payment-plan.commands.js, programs.commands.js, etc.
 
 import { TIMEOUTS } from '../constants';
+import { JOURNAL_DRAWER, JOURNAL_ENTRY } from '../mui';
 
 // The "Save" FAB uses one of three known tooltip titles depending on the
 // form and its state.  Listed most-specific first.
@@ -44,17 +45,31 @@ export function registerFormCommands() {
     cy.waitForSentMutations({ timeout: TIMEOUTS.BACKEND_VALIDATION });
   });
 
+  // Open the journal sidebar unless it is open already. Collapsed, fe-core renders the
+  // entries as status icons without their label (since fe-core #397), so an entry's text
+  // can only be read once the sidebar is open. The toggle is the drawer's first button;
+  // the paper carries drawerOpen / drawerClose (same classes on release/26.10).
+  // Forced: reading the journal is a check, not a step of the scenario, and the step under
+  // test may have left a dialog open whose backdrop covers the toggle.
+  Cypress.Commands.add('openJournal', () => {
+    cy.get(JOURNAL_DRAWER).first().then(($paper) => {
+      if ($paper.hasClass('drawerClose')) cy.wrap($paper).find('button').first().click({ force: true });
+    });
+    cy.get(JOURNAL_DRAWER).first().should('have.class', 'drawerOpen');
+  });
+
   // Open the journal drawer (if not already open) and assert its first entry.
   Cypress.Commands.add('assertJournalFirstEntryContains', (text) => {
-    cy.get('.MuiDrawer-paperAnchorRight button').first().click();
+    cy.openJournal();
     // the entry is the mutation's: it shows once the server has answered
-    cy.get('ul.MuiList-root li', { timeout: TIMEOUTS.SERVER_RESULT }).first().should('contain', text);
+    cy.get(JOURNAL_ENTRY, { timeout: TIMEOUTS.SERVER_RESULT }).first().should('contain', text);
   });
 
   // Assert that the first journal entry does NOT contain the given prefix.
   // Typical use: assertJournalNoFail('Failed to create').
   Cypress.Commands.add('assertJournalNoFail', (prefix = 'Failed to') => {
-    cy.get('ul.MuiList-root li').first().should('not.contain', prefix);
+    cy.openJournal();
+    cy.get(JOURNAL_ENTRY).first().should('not.contain', prefix);
   });
 
   Cypress.Commands.add('clickCreate', (createTitle = 'Create') => {

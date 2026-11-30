@@ -1,6 +1,7 @@
 import { getTimestamp } from '../support/utils';
 import { baseline } from '../support/baseline';
 import { TIMEOUTS } from '../support/constants';
+import { JOURNAL_ENTRY } from '../support/mui';
 
 // Programs left behind by an interrupted run keep their code and name; unique values
 // per run keep a rerun from colliding with them (codes are at most 8 characters).
@@ -449,7 +450,7 @@ describe('Cash transfer program update workflows', () => {
         cy.waitForJournalProgress();
 
         // Check last journal message
-        cy.get('ul.MuiList-root li').first().click()
+        cy.openJournal()
         cy.contains(`Update project ${projectName}`).should('exist')
         cy.contains('Failed to update').should('not.exist')
 
@@ -496,7 +497,7 @@ describe('Cash transfer program update workflows', () => {
             cy.waitForJournalProgress();
 
             // Check last journal message
-            cy.get('ul.MuiList-root li').first().click()
+            cy.openJournal()
             cy.contains(`Restore project`).should('exist')
             cy.contains('Failed to restore').should('not.exist')
 
@@ -777,7 +778,7 @@ describe('Cash transfer program update workflows', () => {
         cy.waitForJournalProgress();
 
         // Check last journal message
-        cy.get('ul.MuiList-root li').first().click()
+        cy.openJournal()
         cy.contains(`Update project ${projectName}`).should('exist')
         cy.contains('Failed to update').should('not.exist')
 
@@ -824,7 +825,7 @@ describe('Cash transfer program update workflows', () => {
             cy.waitForJournalProgress();
 
             // Check last journal message
-            cy.get('ul.MuiList-root li').first().click()
+            cy.openJournal()
             cy.contains(`Restore project`).should('exist')
             cy.contains('Failed to restore').should('not.exist')
 

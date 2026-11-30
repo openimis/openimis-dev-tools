@@ -1,5 +1,6 @@
 import { baseline } from '../support/baseline';
 import { TIMEOUTS } from '../support/constants';
+import { JOURNAL_ENTRY } from '../support/mui';
 
 // UAT "Benefits and Claims / Claim / Health Facility Claims" and the submission
 // scenarios of "Claim / Review" not covered by claim-checks.cy.js.
@@ -356,7 +357,11 @@ const selectRows = (codes) => {
   cy.contains(`Selected ${codes.length} claim(s)`).should('exist');
 };
 
-const journalFirst = () => cy.get('.MuiDrawer-paperAnchorRight li.jrnlItem', { timeout: TIMEOUTS.SERVER_RESULT }).first();
+// Collapsed, the journal shows status icons only (fe-core #397): open it to read an entry.
+const journalFirst = () => {
+  cy.openJournal();
+  return cy.get(JOURNAL_ENTRY, { timeout: TIMEOUTS.SERVER_RESULT }).first();
+};
 
 const expectJournal = (label, { ok = true } = {}) => {
   journalFirst().should('contain', label);
@@ -629,11 +634,12 @@ describe('Health Facility Claims (UAT)', () => {
         mimeType: 'application/pdf',
       }, { force: true });
       cy.waitForJournalProgress();
-      expectJournal(`Added attachment ${title} (${fileName}) to claim ${entered.code}`.replace(/\s+/g, ' '));
       cy.get('[role="dialog"]').should('contain', fileName);
       cy.contains('[role="dialog"] tr', fileName).find('.material-symbols-outlined:contains("delete")').should('exist');
       cy.contains('[role="dialog"] button', /close/i).click();
       cy.get('[role="dialog"]').should('not.exist');
+      // The journal is read once the dialog is closed: its backdrop covers the journal toggle.
+      expectJournal(`Added attachment ${title} (${fileName}) to claim ${entered.code}`.replace(/\s+/g, ' '));
 
       openList();
       cy.chooseMuiSelect('Attachment', 'With attachment');

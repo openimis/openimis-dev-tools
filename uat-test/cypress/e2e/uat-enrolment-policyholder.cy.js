@@ -13,6 +13,7 @@
 // attaches the user, it does not check that one user cannot see the other.
 import { baseline, locationPath } from '../support/baseline';
 import { TIMEOUTS } from '../support/constants';
+import { PICKER_DAY, PICKER_DAY_OUTSIDE_MONTH, JOURNAL_DRAWER } from '../support/mui';
 
 const runId = Date.now().toString(36).slice(-5).toUpperCase();
 const TODAY = new Date();
@@ -141,8 +142,8 @@ const pickDate = (scope, label, date) => {
   });
   step();
   cy.get(header).should('have.text', target);
-  cy.get('.MuiPickerPopper-root .MuiPickersDay-root')
-    .not('.MuiPickersDay-dayOutsideMonth, .MuiPickersDay-hiddenDaySpacingFiller')
+  cy.get(`.MuiPickerPopper-root ${PICKER_DAY}`)
+    .not(PICKER_DAY_OUTSIDE_MONTH)
     .contains(new RegExp(`^${date.getDate()}$`)).click({ force: true });
   cy.get('.MuiPickerPopper-root').should('not.exist');
 };
@@ -317,7 +318,7 @@ describe('UAT Enrolment - Policy holders', () => {
       cy.assertJournalFirstEntryContains(`Delete Contribution Plan Bundle from ${ph.code}`);
       cy.assertJournalNoFail();
       // Collapse the journal drawer opened above: expanded, it covers the filter checkbox.
-      cy.get('.MuiDrawer-paperAnchorRight button').first().click();
+      cy.get(`${JOURNAL_DRAWER} button`).first().click();
       cy.contains('button', 'Search').click({ force: true });
       searcherTitle(/0 Contribution Plan Bundles Found/).should('exist');
       cy.contains('label', 'Show Deleted Contribution Plan Bundles').click();

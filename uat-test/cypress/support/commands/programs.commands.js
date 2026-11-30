@@ -1,6 +1,7 @@
 import { getTodayFormatted } from '../helpers/date';
 import { TIMEOUTS } from '../constants';
 import { approvePendingTasksOf } from '../tasks-api';
+import { JOURNAL_DRAWER, JOURNAL_ENTRY } from '../mui';
 
 // gql, mutateOk and the checker step are shared with other commands (payroll cleanup).
 
@@ -14,7 +15,7 @@ export function registerProgramCommands() {
     cy.location('pathname').should('not.include', projectPath);
 
     // Check last journal message
-    cy.get('ul.MuiList-root li').first().click();
+    cy.openJournal();
     cy.contains('Delete project').should('exist');
     cy.contains('Failed to delete').should('not.exist');
     // The click opens the entry's popover; its invisible backdrop would cover the page.
@@ -131,17 +132,15 @@ export function registerProgramCommands() {
           cy.waitForJournalProgress();
 
           // Verify deletion in expanded journal drawer
-          cy.get('.MuiDrawer-paperAnchorRight button')
-            .first()
-            .click();
+          cy.openJournal();
 
-          cy.get('ul.MuiList-root li')
+          cy.get(JOURNAL_ENTRY)
             .first()
             .should('contain', 'Delete program');
           // .should('contain', `Delete program ${programName}`); //TODO: switch to this after fix
 
           // Close journal drawer
-          cy.get('.MuiDrawer-paperAnchorRight button')
+          cy.get(`${JOURNAL_DRAWER} button`)
             .first()
             .click();
         });
@@ -409,11 +408,9 @@ export function registerProgramCommands() {
     cy.reload();
 
     // Verify enrollment in expanded journal drawer
-    cy.get('.MuiDrawer-paperAnchorRight button')
-      .first()
-      .click();
+    cy.openJournal();
 
-    cy.get('ul.MuiList-root li')
+    cy.get(JOURNAL_ENTRY)
       .first()
       .should('contain', 'Enrollment has been confirmed');
 

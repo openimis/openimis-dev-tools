@@ -1,4 +1,5 @@
 import { TIMEOUTS } from '../constants';
+import { JOURNAL_ENTRY } from '../mui';
 
 export function registerGrievanceCommands() {
   // TicketForm opens a "Grievance saved" alert after every grievance mutation (create,
@@ -127,7 +128,8 @@ export function registerGrievanceCommands() {
     // The label is "Create Ticket {label}" with the ticket code, which a new ticket does
     // not have yet (TicketPage.jsx): the entry reads only "Create Ticket".
     cy.closeGrievanceSavedDialog();
-    cy.get('ul.MuiList-root li').first().should('contain.text', 'Create Ticket');
+    cy.openJournal();
+    cy.get(JOURNAL_ENTRY).first().should('contain.text', 'Create Ticket');
     cy.contains('Failed to create').should('not.exist');
   });
 
@@ -198,7 +200,7 @@ export function registerGrievanceCommands() {
     cy.closeGrievanceSavedDialog();
 
     // Check journal for success
-    cy.get('ul.MuiList-root li').first().click();
+    cy.openJournal();
     // The journal label is "Update Ticket <code>" (fe-grievance_social_protection 1691545).
     cy.contains('Update Ticket', { timeout: TIMEOUTS.SERVER_RESULT }).should('exist');
     cy.contains('Failed to update').should('not.exist');
@@ -216,7 +218,7 @@ export function registerGrievanceCommands() {
     cy.closeGrievanceSavedDialog();
 
     // Check journal for success
-    cy.get('ul.MuiList-root li').first().click();
+    cy.openJournal();
     cy.contains('Resolve Ticket using comment', { timeout: TIMEOUTS.SERVER_RESULT }).should('exist');
     cy.contains('Failed').should('not.exist');
   });
@@ -230,7 +232,7 @@ export function registerGrievanceCommands() {
     cy.waitForJournalProgress();
     cy.closeGrievanceSavedDialog();
 
-    cy.get('ul.MuiList-root li').first().click();
+    cy.openJournal();
     cy.contains('Failed').should('not.exist');
     // The click opens the entry's popover; its invisible backdrop would cover the page.
     const popoverBackdrop = '.MuiModal-backdrop.MuiBackdrop-invisible';

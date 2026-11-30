@@ -1,4 +1,5 @@
 import { baseline } from '../support/baseline';
+import { PICKER_DAY, PICKER_DAY_OUTSIDE_MONTH } from '../support/mui';
 
 // UAT: Benefit Plan / Contribution plans and contribution plan bundles.
 // The tests share the data they create and run in order:
@@ -66,8 +67,8 @@ const pickDateIn = (scope, label, date) => {
     step(n + 1);
   });
   step();
-  cy.get('.MuiPickerPopper-root .MuiPickersDay-root')
-    .not('.MuiPickersDay-dayOutsideMonth')
+  cy.get(`.MuiPickerPopper-root ${PICKER_DAY}`)
+    .not(PICKER_DAY_OUTSIDE_MONTH)
     .contains(new RegExp(`^${date.getDate()}$`))
     .click({ force: true, waitForAnimations: false });
   cy.get('.MuiPickerPopper-root').should('not.exist');

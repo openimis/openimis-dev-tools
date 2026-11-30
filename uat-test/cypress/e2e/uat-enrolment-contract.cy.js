@@ -11,6 +11,7 @@
 // insurees they cover are the insured family's head and member, who live there.
 // Nothing is placed in region r2.
 import { baseline } from '../support/baseline';
+import { PICKER_DAY, PICKER_DAY_OUTSIDE_MONTH } from '../support/mui';
 
 const runId = Date.now().toString(36).slice(-5).toUpperCase();
 const TODAY = new Date();
@@ -137,8 +138,8 @@ const pickDate = (scope, label, date) => {
   });
   step();
   cy.get(header).should('have.text', target);
-  cy.get('.MuiPickerPopper-root .MuiPickersDay-root')
-    .not('.MuiPickersDay-dayOutsideMonth, .MuiPickersDay-hiddenDaySpacingFiller')
+  cy.get(`.MuiPickerPopper-root ${PICKER_DAY}`)
+    .not(PICKER_DAY_OUTSIDE_MONTH)
     .contains(new RegExp(`^${date.getDate()}$`)).click({ force: true });
   cy.get('.MuiPickerPopper-root').should('not.exist');
 };

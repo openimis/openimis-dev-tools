@@ -1,4 +1,5 @@
 import { baseline } from '../support/baseline';
+import { JOURNAL_ENTRY } from '../support/mui';
 
 // Claim restoration, complex (package) service and duplication.
 //
@@ -95,7 +96,8 @@ const openClaim = (code) => {
 const save = (code) => {
   cy.clickSave('Save changes');
   cy.waitForJournalProgress();
-  cy.get('.MuiDrawer-paperAnchorRight li.jrnlItem').first().should('contain', code)
+  cy.openJournal();
+  cy.get(JOURNAL_ENTRY).first().should('contain', code)
     .find('.jrnlIcon').should('contain', 'check_circle');
 };
 
