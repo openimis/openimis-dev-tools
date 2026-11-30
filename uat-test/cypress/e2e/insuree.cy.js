@@ -56,6 +56,8 @@ const goToInsureeList = () => goToSubMenu('Insurees and Policies', 'Insurees');
 const goToNewInsureeForm = () => {
   goToInsureeList();
   cy.get('[aria-label="Create new Insuree"]').click();
+  // The list has an "Insurance No." filter too: fill the form only once it has replaced the list.
+  cy.get('[aria-label="Create new Insuree"]').should('not.exist');
 };
 
 const goToExistingInsureeForm = (insuree) => {

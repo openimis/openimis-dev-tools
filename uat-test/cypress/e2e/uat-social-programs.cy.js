@@ -1,4 +1,5 @@
 import { TIMEOUTS } from '../support/constants';
+import { JOURNAL_DRAWER } from '../support/mui';
 
 // UAT cases of "Benefit Plan- / Social Program-" (programs, beneficiary uploads) and
 // "Create payroll from benefit plan". Runs against the pinned configuration: maker-checker
@@ -432,7 +433,7 @@ describe('Programs list', () => {
     cy.assertJournalFirstEntryContains(`Delete program ${name}`);
     cy.assertJournalNoFail();
     // Collapse the journal drawer opened above: expanded, it covers the Search button.
-    cy.get('.MuiDrawer-paperAnchorRight button').first().click();
+    cy.get(`${JOURNAL_DRAWER} button`).first().click();
 
     // The list drops the deleted program once the deletion is done, without a new search;
     // "Show historical" still lists it.

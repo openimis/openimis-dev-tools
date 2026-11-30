@@ -88,7 +88,12 @@ export function registerPaymentPointCommands() {
       .should('exist')
       .within(() => {
         cy.get('button.MuiIconButton-root').first().click({ force: true });
-      });
+      })
+      // The URL changes before the record page replaces the list, whose "Name" filter
+      // holds the same name: wait for the list to be gone, or the form checks and edits
+      // that follow can hit the filter field.
+      .then(($row) => cy.wrap($row, { log: false })
+        .should(($r) => expect(Cypress.dom.isDetached($r[0]), 'list replaced by the payment point page').to.be.true));
     cy.url({ timeout: TIMEOUTS.BACKEND_VALIDATION }).should('include', '/paymentPoints/paymentPoint');
   });
 

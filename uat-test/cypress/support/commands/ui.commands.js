@@ -1,5 +1,6 @@
 import { routeFor } from '../routes';
 import { TIMEOUTS } from '../constants';
+import { PICKER_DAY, PICKER_DAY_OUTSIDE_MONTH } from '../mui';
 // The label of a field. With { editable: true }, the first one whose field is not
 // read-only: a page can show the same label twice, e.g. an insuree's form under its
 // family head's read-only summary, and cy.contains would return the head's.
@@ -27,17 +28,20 @@ export function registerUiCommands() {
   });
 
   Cypress.Commands.add('chooseMuiSelect', (label, value) => {
-    cy.contains('label', label, { matchCase: false })
+    // Re-queried for each action (not wrapped once): a record page re-renders its fields
+    // when the record arrives, which detached a captured element.
+    const field = () => cy.contains('label', label, { matchCase: false })
       .siblings('.MuiInputBase-root')
       .find('[role="combobox"], [role="button"]')
-      .first()
-      .then(($field) => {
-        if ($field.is('input')) {
-          cy.wrap($field).clear({ force: true }).type(value, { force: true });
-        } else {
-          cy.wrap($field).click();
-        }
-      });
+      .first();
+    field().then(($field) => {
+      if ($field.is('input')) {
+        field().clear({ force: true });
+        field().type(value, { force: true });
+      } else {
+        field().click();
+      }
+    });
 
     cy.contains('[role="listbox"] li', value).click({ force: true });
   });
@@ -148,8 +152,9 @@ export function registerUiCommands() {
           next: '.MuiPickersArrowSwitcher-nextIconButton',
           yearSwitch: '.MuiPickersCalendarHeader-switchViewButton',
           yearSample: '.MuiYearCalendar-root button',
-          dayCell: '.MuiDayCalendar-weekContainer .MuiPickersDay-root',
-          hiddenDay: '.MuiPickersDay-hiddenDaySpacingFiller, .MuiPickersDay-dayOutsideMonth',
+          dayCell: PICKER_DAY,
+          // filler cells carry no data-timestamp: PICKER_DAY already leaves them out
+          hiddenDay: PICKER_DAY_OUTSIDE_MONTH,
           disabledDay: '.Mui-disabled',
           settleSelector: null,
           ok: null,
@@ -242,14 +247,13 @@ export function registerUiCommands() {
   // MUI X v7+ (sectioned PickersTextField, default in v8) hides the legacy
   // <input> behind aria-hidden and renders the value as spans in
   // .MuiPickersSectionList-root; read that when present, else the input.
+  // Read inside a retried assertion: the field re-renders after a pick (MUI X 9 replaces
+  // the section list), so an element captured once can be detached by the time it is read.
   Cypress.Commands.add('assertMuiDatePickerValue', (label, value, options = {}) => {
-    fieldLabel(label, options).parent().then(($wrap) => {
+    fieldLabel(label, options).parent().should(($wrap) => {
       const $sections = $wrap.find('.MuiPickersSectionList-root');
-      if ($sections.length) {
-        cy.wrap($sections).should('have.text', value);
-      } else {
-        cy.wrap($wrap).find('input').first().should('have.value', value);
-      }
+      const actual = $sections.length ? $sections.first().text() : $wrap.find('input').first().val();
+      expect(actual, `date in "${label}"`).to.eq(value);
     });
   });
 
@@ -397,13 +401,16 @@ export function registerUiCommands() {
       });
   });
 
+  // Retried until it holds: opening a record from a list (double-click) can render the
+  // detail page after the click returns, and a single read then sees the list's filter
+  // field of the same label (seen on develop: Code matched the filter, Name read '').
   Cypress.Commands.add('verifyMuiInputValue', (label, expectedValue, inputTag = 'input', { editable = false } = {}) => {
     fieldLabel(label, { editable })
       .siblings('.MuiInputBase-root')
       .find(inputTag)
       .first()
-      .invoke('val')
-      .then((actualValue) => {
+      .should(($input) => {
+        const actualValue = $input.val();
         // Amount/quantity fields render decimals ("50.00"): compare numbers as numbers.
         const numeric = (v) => String(v).trim() !== '' && !Number.isNaN(Number(String(v).replace(/,/g, '')));
         if (numeric(actualValue) && numeric(expectedValue)) {
@@ -485,6 +492,18 @@ export function registerUiCommands() {
       // the innermost matching row, not a row of an enclosing table
       .filter((_, tr) => matches(tr) && ![...tr.querySelectorAll('tr')].some(matches), { timeout: TIMEOUTS.SERVER_RESULT })
       .first()
-      .dblclick({ force: true });
+      .dblclick({ force: true })
+      .then(($row) => {
+        // The record page replaces the list after the double-click returns, then fills its
+        // fields once the record is fetched. Acting earlier reads the list's filter fields or
+        // an element about to be replaced: wait until the row is gone and the page has
+        // stopped loading (progress indicators outside the journal).
+        cy.wrap($row, { log: false })
+          .should(($r) => expect(Cypress.dom.isDetached($r[0]), 'list replaced by the record page').to.be.true);
+        cy.get('body', { timeout: TIMEOUTS.SERVER_RESULT }).should(($body) => {
+          const loading = $body.find('[role="progressbar"]').filter((_, el) => !el.closest('.MuiDrawer-paper'));
+          expect(loading.length, 'record page still loading').to.eq(0);
+        });
+      });
   });
 }
