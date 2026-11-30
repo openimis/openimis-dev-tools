@@ -28,17 +28,20 @@ export function registerUiCommands() {
   });
 
   Cypress.Commands.add('chooseMuiSelect', (label, value) => {
-    cy.contains('label', label, { matchCase: false })
+    // Re-queried for each action (not wrapped once): a record page re-renders its fields
+    // when the record arrives, which detached a captured element.
+    const field = () => cy.contains('label', label, { matchCase: false })
       .siblings('.MuiInputBase-root')
       .find('[role="combobox"], [role="button"]')
-      .first()
-      .then(($field) => {
-        if ($field.is('input')) {
-          cy.wrap($field).clear({ force: true }).type(value, { force: true });
-        } else {
-          cy.wrap($field).click();
-        }
-      });
+      .first();
+    field().then(($field) => {
+      if ($field.is('input')) {
+        field().clear({ force: true });
+        field().type(value, { force: true });
+      } else {
+        field().click();
+      }
+    });
 
     cy.contains('[role="listbox"] li', value).click({ force: true });
   });
