@@ -9,7 +9,10 @@
 #   2. Django migrations, with backend/.env and the database name overridden;
 #   3. Admin gets the Django superuser flag: since core stopped deriving it from the
 #      legacy IsSystem role, the demo Admin cannot open /api/admin, which the suite
-#      uses to pin module configuration and clear login lockouts.
+#      uses to pin module configuration and clear login lockouts. The dataset has only
+#      the legacy tblUsers row; core creates the core_User row at first login, so it
+#      is provisioned here the same way (User.objects.get_or_create) before the flag
+#      is set.
 #
 # Environment: UAT_DB_NAME (default demo_imis, empty_imis with --empty),
 # DB_CONTAINER (openimis-dev-tools-db-1), PSQL_USER (IMISuser).
@@ -56,12 +59,24 @@ docker exec "$CONTAINER" sh -c '
     psql -U "$1" -d "$2" -q -v ON_ERROR_STOP=1 -f "$f" > /tmp/uat_db_load.log 2>&1 || { tail -5 /tmp/uat_db_load.log; exit 1; }
   done' sh "$PGUSER" "$DB" "$empty"
 
-(
-  cd "$DEV_TOOLS/backend/openIMIS"
-  PSQL_DB_NAME="$DB" DB_NAME="$DB" DB_DEFAULT=psql \
-    ../.venv/bin/python -m dotenv -f ../.env run --no-override \
-    ../.venv/bin/python manage.py migrate --noinput
-)
+manage() {
+  (
+    cd "$DEV_TOOLS/backend/openIMIS"
+    PSQL_DB_NAME="$DB" DB_NAME="$DB" DB_DEFAULT=psql \
+      ../.venv/bin/python -m dotenv -f ../.env run --no-override \
+      ../.venv/bin/python manage.py "$@"
+  )
+}
 
-psql_in -d "$DB" -c "UPDATE \"core_User\" SET is_superuser = true WHERE username = 'Admin';"
+manage migrate --noinput
+
+# A fresh database has no core_User row for Admin yet (it is created at first login):
+# an UPDATE would match nothing and the suite could not open /api/admin.
+manage shell -c '
+from core.models import User
+user, _ = User.objects.get_or_create(username="Admin")
+user.is_superuser = True
+user.save()
+print(f"Admin ({user.id}) is a superuser")
+'
 echo "Database $DB ready."
