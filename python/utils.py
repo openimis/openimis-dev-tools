@@ -80,7 +80,7 @@ def parse_pip(pip_str):
         if match:
             return match.group(1)
     else:
-        match = re.search(r'openimis-be-([\w\-_]+)[=<>]',pip_str )
+        match = re.search(r'openimis-be-([\w\-_]+)[=<>~!]',pip_str )
         if match:
             return 'openimis/openimis-be-' + match.group(1).replace('-','_')+ '_py'
     print("Error name not found")
