@@ -1,3 +1,4 @@
+// @modules be: contribution_plan, calculation, calcrule_contribution_income_percentage, product  fe: ContributionPlanModule, CalculationModule, ProductModule
 import { baseline } from '../support/baseline';
 import { PICKER_DAY, PICKER_DAY_OUTSIDE_MONTH } from '../support/mui';
 
