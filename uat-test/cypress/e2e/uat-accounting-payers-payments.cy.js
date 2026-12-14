@@ -70,7 +70,7 @@ const clickTooltip = ($scope, label) => {
 };
 const rowAction = (rowText, label) => cy.contains('tbody tr', rowText).should('be.visible').then(($row) => clickTooltip($row, label));
 
-const searcherTitle = (regex) => cy.contains('.paperHeaderTitle, .tableTitle h6, h6', regex);
+const searcherTitle = (regex) => cy.contains('.paperHeaderTitle, [class*="-paperHeaderTitle-"], .tableTitle h6, [class*="-tableTitle-"] h6, h6', regex);
 const resultCount = (regex) => searcherTitle(regex).invoke('text').then((t) => Number(t.match(/\d+/)[0]));
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];

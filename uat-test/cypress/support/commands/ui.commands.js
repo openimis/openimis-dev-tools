@@ -292,7 +292,7 @@ export function registerUiCommands() {
     // a searcher's results come from the server
     const timeout = options.timeout ?? TIMEOUTS.SERVER_RESULT;
     // The filter panel ("Search Criteria") uses the same header class: look at all of them.
-    cy.get('.paperHeaderTitle, .tableTitle h6', { timeout }).should(($titles) => {
+    cy.get(':is(.paperHeaderTitle,[class*="-paperHeaderTitle-"]), :is(.tableTitle,[class*="-tableTitle-"]) h6', { timeout }).should(($titles) => {
       const texts = $titles.toArray().map((el) => el.textContent);
       expect(texts.some((t) => /\d/.test(t)), `searcher results title among ${JSON.stringify(texts)}`).to.be.true;
       expect(texts.some((t) => /loading/i.test(t)), 'still loading').to.be.false;

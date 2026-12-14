@@ -103,7 +103,7 @@ const fillHeader = (product) => {
 const openNewProduct = () => {
   cy.visit('/front/admin/products');
   cy.contains(/\d+ Products/);
-  cy.get('[aria-label="Add new product"]').click();
+  cy.get(':is([aria-label="Add new product"],[title="Add new product"])').click();
   cy.location('pathname').should('eq', '/front/admin/products/new');
   cy.contains('New Product').should('be.visible');
 };
@@ -136,14 +136,14 @@ const limitCells = (code) => ['limitationType', 'limitationTypeR', 'limitationTy
 const setCoInsurance = (code) => {
   gridRow(code).invoke('attr', 'data-id').then((id) => {
     const row = () => cy.get(`.MuiDataGrid-row[data-id="${id}"]`);
-    row().find('button[aria-label="edit"]').click({ force: true });
+    row().find('button:is([aria-label="edit"],[title="edit"])').click({ force: true });
     ['limitationType', 'limitationTypeR', 'limitationTypeE'].forEach((field) => {
       row().find(`[data-field="${field}"] [role="combobox"]`).click({ force: true });
       cy.contains('[role="listbox"] li', 'Co-insurance').click({ force: true });
     });
     // The actions column comes first: scroll back to it so the grid renders it again.
     row().closest('.MuiDataGrid-virtualScroller').scrollTo('left', { ensureScrollable: false });
-    row().find('button[aria-label="save"]').click({ force: true });
+    row().find('button:is([aria-label="save"],[title="save"])').click({ force: true });
     row().find(limitCells(code)).each(($cell) => expect($cell.text().trim()).to.eq('Co-insurance'));
   });
 };
@@ -234,13 +234,13 @@ describe('UAT Benefit plan - Products', () => {
     fillHeader(base);
 
     addToGrid('items', [itemCode(0), itemCode(1)]);
-    gridRow(itemCode(1)).find('button[aria-label="delete"]').click();
+    gridRow(itemCode(1)).find('button:is([aria-label="delete"],[title="delete"])').click();
     gridRow(itemCode(1)).should('not.exist');
     gridRow(itemCode(0)).should('have.length', 1);
     setCoInsurance(itemCode(0));
 
     addToGrid('services', [serviceCode(0), serviceCode(1)]);
-    gridRow(serviceCode(1)).find('button[aria-label="delete"]').click();
+    gridRow(serviceCode(1)).find('button:is([aria-label="delete"],[title="delete"])').click();
     gridRow(serviceCode(1)).should('not.exist');
     setCoInsurance(serviceCode(0));
 

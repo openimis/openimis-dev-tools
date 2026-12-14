@@ -68,7 +68,7 @@ const rowsWithCode = (code) => cy.get('tbody tr').filter((_, tr) => tr.innerText
 const openNewForm = (kind) => {
   cy.visit(KINDS[kind].list);
   cy.contains(KINDS[kind].summary);
-  cy.get(`[aria-label="${KINDS[kind].addFab}"]`).find('button').click();
+  cy.get(`:is([aria-label="${KINDS[kind].addFab}"],[title="${KINDS[kind].addFab}"])`).find('button').click();
   cy.location('pathname').should('eq', `${KINDS[kind].list}/new`);
   cy.contains(KINDS[kind].newTitle).should('be.visible');
   // All patient categories are ticked on a new form.
@@ -80,7 +80,7 @@ const openNewForm = (kind) => {
 // Save is not offered (or disabled) until the form is complete.
 const assertNoEnabledSave = () => {
   cy.get('body').then(($body) => {
-    const $buttons = $body.find('[aria-label="Save changes"] button');
+    const $buttons = $body.find(':is([aria-label="Save changes"],[title="Save changes"]) button');
     if ($buttons.length) expect($buttons.is(':disabled'), 'Save disabled').to.be.true;
   });
 };

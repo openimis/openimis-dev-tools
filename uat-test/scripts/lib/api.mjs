@@ -1,3 +1,5 @@
+import { applyDefaults } from "./input-defaults.mjs";
+
 // Minimal openIMIS API client for the UAT scripts (Node side): GraphQL with a JWT,
 // mutations awaited through their MutationLog, and authenticated REST uploads.
 
@@ -28,6 +30,9 @@ export class Api {
     // requests without them, as the frontend sends them (fe-core actions.jsx).
     this.cookies = new Map();
     this.csrfToken = null;
+    // Fields an assembly requires and the callers leave out, per mutation name
+    // (scripts/lib/input-defaults.mjs); what the caller sets wins.
+    this.inputDefaults = {};
   }
 
   async login({ username, password }) {
@@ -80,7 +85,7 @@ export class Api {
   // (TinyInt.coerce_int calls super() in a staticmethod).
   async mutate(name, inputType, input, { inline = false, allowError = false } = {}) {
     const clientMutationId = `uat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const full = { ...input, clientMutationId, clientMutationLabel: `${this.label}: ${name}` };
+    const full = { ...applyDefaults(input, this.inputDefaults[name]), clientMutationId, clientMutationLabel: `${this.label}: ${name}` };
     if (inline) await this.query(`mutation { ${name}(input: ${graphqlLiteral(full)}) { clientMutationId } }`);
     else await this.query(`mutation($input: ${inputType}!) { ${name}(input: $input) { clientMutationId } }`, { input: full });
     for (let i = 0; i < 120; i += 1) {

@@ -360,12 +360,12 @@ const journalFirst = () => cy.get('.MuiDrawer-paperAnchorRight li.jrnlItem, .Mui
 
 const expectJournal = (label, { ok = true } = {}) => {
   journalFirst().should('contain', label);
-  if (ok) journalFirst().find('.jrnlIcon').should('contain', 'check_circle');
+  if (ok) journalFirst().find(':is(.jrnlIcon,[class*="-jrnlIcon-"])').should('contain', 'check_circle');
 };
 
 // The text of the journal entry's result details (submission stats, error list).
 const journalDetails = () => {
-  journalFirst().find('button[aria-label="Show result details"]').click({ force: true });
+  journalFirst().find('button:is([aria-label="Show result details"],[title="Show result details"])').click({ force: true });
   return cy.get('[role="dialog"]').should('be.visible').invoke('text');
 };
 
@@ -408,7 +408,7 @@ const expectClaimRows = (claim, expected) => {
 const enterClaim = ({ chfId, code, dateFrom, dateTo = dateFrom, dateClaimed = dateTo, services = [], items = [] }) => {
   openList();
   cy.chooseMuiSelect('Claim Administrator', claimAdminCode());
-  cy.get('[aria-label="Create new claim"]').find('button').should('not.be.disabled').click();
+  cy.get(':is([aria-label="Create new claim"],[title="Create new claim"])').find('button').should('not.be.disabled').click();
   cy.location('pathname').should('eq', `${LIST}/claim`);
   cy.enterMuiInput('Insurance No.', chfId);
   cy.selectDateFromCalendar('Date Claimed', dateClaimed);
@@ -452,7 +452,7 @@ describe('Health Facility Claims (UAT)', () => {
       apiClaim(run.refs, { code: claimCode('EX'), insureeId: fam.head.id, items: [run.m.item] }).then((existing) => {
         openList();
         cy.chooseMuiSelect('Claim Administrator', claimAdminCode());
-        cy.get('[aria-label="Create new claim"]').find('button').should('not.be.disabled').click();
+        cy.get(':is([aria-label="Create new claim"],[title="Create new claim"])').find('button').should('not.be.disabled').click();
         cy.location('pathname').should('eq', `${LIST}/claim`);
         cy.contains('label', 'Health Facility').siblings('.MuiInputBase-root').find('input').should('include.value', hospitalCode());
         cy.contains('label', 'Claim Administrator').siblings('.MuiInputBase-root').find('input').should('include.value', claimAdminCode());
@@ -528,7 +528,7 @@ describe('Health Facility Claims (UAT)', () => {
         expect(rows.length, 'rows').to.be.greaterThan(0);
         rows.forEach((r) => expect(r['Health Facility'], r['Claim No.']).to.eq(hospitalCode()));
       });
-      cy.contains('.paperHeaderTitle, .tableTitle h6', /\d+ Claims Found/).should('exist');
+      cy.contains('.paperHeaderTitle, [class*="-paperHeaderTitle-"], .tableTitle h6, [class*="-tableTitle-"] h6', /\d+ Claims Found/).should('exist');
 
       search({ status: 'Entered' });
       expectRows((rows) => rows.forEach((r) => expect(r.Status, r['Claim No.']).to.eq('Entered')));
@@ -543,7 +543,7 @@ describe('Health Facility Claims (UAT)', () => {
       openList();
       search({ status: 'Any', code: entered.code });
       expectRows((rows) => expect(rows.map((r) => r['Claim No.'])).to.deep.eq([entered.code]));
-      cy.contains('.paperHeaderTitle, .tableTitle h6', /(?<!\d)1 Claims Found/).should('exist');
+      cy.contains('.paperHeaderTitle, [class*="-paperHeaderTitle-"], .tableTitle h6, [class*="-tableTitle-"] h6', /(?<!\d)1 Claims Found/).should('exist');
 
       // Medical service: only the claim holding the service.
       openList();

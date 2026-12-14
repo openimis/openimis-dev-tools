@@ -36,7 +36,7 @@ const goToItemList = () => {
 
 const goToNewItemForm = () => {
   goToItemList();
-  cy.get('[aria-label="Add a new medical item"]').find('button').click();
+  cy.get(':is([aria-label="Add a new medical item"],[title="Add a new medical item"])').find('button').click();
 };
 
 const goToExistingItemForm = (data) => {
@@ -113,7 +113,7 @@ const goToServiceList = () => {
 
 const goToNewServiceForm = () => {
   goToServiceList();
-  cy.get('[aria-label="Add a new medical service"]').find('button').click();
+  cy.get(':is([aria-label="Add a new medical service"],[title="Add a new medical service"])').find('button').click();
 };
 
 const goToExistingServiceForm = (data) => {

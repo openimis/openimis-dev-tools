@@ -72,7 +72,7 @@ function dropLocation(locationCode) {
   });
 }
 
-const panel = (title) => cy.contains('.paperHeaderTitle', new RegExp(`^\\s*${title}\\s*$`), { timeout: TIMEOUT })
+const panel = (title) => cy.contains('.paperHeaderTitle, [class*="-paperHeaderTitle-"]', new RegExp(`^\\s*${title}\\s*$`), { timeout: TIMEOUT })
   .closest('.paper');
 const row = (title, text) => panel(title).contains('.MuiListItemButton-root', text, { timeout: TIMEOUT });
 const rowItem = (title, text) => row(title, text).closest('li');
@@ -105,7 +105,7 @@ function openPath(...labels) {
   });
 }
 
-const clickPanelAdd = (title) => panel(title).find('.paperHeader button')
+const clickPanelAdd = (title) => panel(title).find(':is(.paperHeader,[class*="-paperHeader-"]) button')
   .filter((_, b) => b.textContent.trim() === 'add')
   .first()
   .click();

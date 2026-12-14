@@ -6,7 +6,7 @@ const SELECTORS = {
     dialog: '[role="dialog"]',
     addIcon: 'button.MuiFab-primary',
     deleteBtn: 'button:is([title="Delete"],[aria-label="Delete"])',
-    editBtn: '[aria-label="Edit"]',
+    editBtn: ':is([aria-label="Edit"],[title="Edit"])',
     table: 'table',
     deleteUserBtn: 'button:is([title="Delete user"],[aria-label="Delete user"])'
 };

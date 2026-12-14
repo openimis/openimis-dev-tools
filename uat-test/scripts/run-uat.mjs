@@ -20,6 +20,10 @@
 // Module configurations are backed up before the run and restored afterwards; each spec
 // file runs against uat/module-config.pinned.json. --keep-config skips the restore.
 //
+// Specs needing a backend module the assembly under test does not install (see
+// uat/spec-modules.json and UAT_ASSEMBLY in scripts/lib/assembly.mjs) are not run; their
+// UAT cases are reported as not installed.
+//
 // Outputs reports/<timestamp>/{report.html, uat-results.json, junit.xml, testlink-results.xml}
 // and refreshes reports/latest.
 
@@ -27,6 +31,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { ASSEMBLY_DIR, backendModules, specMissingModules } from "./lib/assembly.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CATALOG_PATH = path.join(ROOT, "uat", "catalog.json");
@@ -69,7 +74,7 @@ function flattenCypressResults(results) {
   for (const run of results.runs ?? []) {
     for (const t of run.tests ?? []) {
       const fullTitle = t.title.join(" > ");
-      const ids = [...new Set([...fullTitle.matchAll(TAG_RE)].map((m) => m[1]))];
+      const ids = t.ids ?? [...new Set([...fullTitle.matchAll(TAG_RE)].map((m) => m[1]))];
       const attempts = t.attempts ?? [];
       tests.push({
         spec: run.spec.relative,
@@ -98,6 +103,7 @@ function aggregate(catalog, tests) {
     // in_scope is set once the review is validated (scripts/apply-decisions.mjs); until then the verdict decides.
     const inScope = c.in_scope ?? (c.verdict === "KEEP" || c.verdict === "UPDATE");
     if (!covering.length) result = inScope ? "not_automated" : "out_of_scope";
+    else if (covering.every((t) => t.state === "not_installed")) result = "not_installed";
     else if (covering.some((t) => t.state === "failed")) result = "failed";
     else if (covering.every((t) => t.state === "passed")) result = "passed";
     else result = "skipped";
@@ -165,6 +171,7 @@ function htmlReport(meta, agg, tests) {
     ["Passed", count((c) => c.result === "passed"), "passed"],
     ["Failed", count((c) => c.result === "failed"), "failed"],
     ["Not automated yet", count((c) => c.result === "not_automated"), "pending"],
+    ["Not installed", count((c) => c.result === "not_installed")],
     ["Cypress tests run", tests.length],
     ["Run time", `${secs(meta.durationMs)} s`],
   ];
@@ -232,7 +239,7 @@ main{max-width:1200px;margin:auto}h1{margin:0 0 4px}.muted{color:var(--muted)}.m
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{text-align:left;vertical-align:top;padding:6px;border-top:1px solid var(--line)}
 .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}h2{font-size:16px;margin:20px 0 4px}ul.tests{margin:4px 0 0;padding-left:16px}pre{white-space:pre-wrap;font-size:12px;color:var(--fail);margin:4px 0}
 .badge{display:inline-block;border-radius:4px;padding:0 6px;font-size:12px;border:1px solid currentColor;white-space:nowrap}
-.badge.passed{color:var(--pass)}.badge.failed{color:var(--fail)}.badge.not_automated,.badge.skipped,.badge.pending{color:var(--pend)}.badge.out_of_scope{color:var(--na)}
+.badge.passed{color:var(--pass)}.badge.failed{color:var(--fail)}.badge.not_automated,.badge.skipped,.badge.pending{color:var(--pend)}.badge.out_of_scope,.badge.not_installed{color:var(--na)}
 .warn{color:var(--pend)}
 </style></head><body><main>
 <h1>openIMIS UAT Report</h1>
@@ -241,8 +248,8 @@ main{max-width:1200px;margin:auto}h1{margin:0 0 4px}.muted{color:var(--muted)}.m
 ${unknown}
 ${specTable}
 <h2>UAT cases</h2>
-<div class="filters" id="filters">${["passed", "failed", "skipped", "not_automated", "out_of_scope"]
-    .map((r) => `<label><input type="checkbox" value="${r}" ${r === "out_of_scope" ? "" : "checked"}> ${r.replace("_", " ")}</label>`)
+<div class="filters" id="filters">${["passed", "failed", "skipped", "not_automated", "not_installed", "out_of_scope"]
+    .map((r) => `<label><input type="checkbox" value="${r}" ${r === "out_of_scope" || r === "not_installed" ? "" : "checked"}> ${r.replace("_", " ")}</label>`)
     .join("")}</div>
 ${suiteBlocks}
 ${untagged}
@@ -291,6 +298,16 @@ function listSpecs(specArg) {
     .filter((f) => f.endsWith(".cy.js"))
     .sort()
     .map((f) => path.join("cypress", "e2e", f));
+}
+
+// A stand-in for a spec the assembly cannot run: one "not_installed" test carrying every
+// UAT case the spec is tagged with, so those cases read "not installed", not "not automated".
+function notInstalledRun(spec, missing) {
+  const ids = [...new Set([...fs.readFileSync(path.join(ROOT, spec), "utf8").matchAll(TAG_RE)].map((m) => m[1]))];
+  return {
+    spec: { relative: spec },
+    tests: [{ title: [path.basename(spec), `(not installed: ${missing.join(", ")})`], state: "not_installed", duration: 0, ids }],
+  };
 }
 
 // A spec that changes state shared by every spec (module configuration through Django
@@ -403,7 +420,19 @@ async function main() {
     results.browserVersion ??= result.browserVersion;
     results.cypressVersion ??= result.cypressVersion;
   };
-  const specs = listSpecs(args.spec);
+  const modules = backendModules();
+  console.log(modules
+    ? `Assembly ${ASSEMBLY_DIR}: ${modules.size} backend modules`
+    : `Assembly ${ASSEMBLY_DIR} has no backend/openimis.json: every spec is run`);
+  const notInstalled = [];
+  const specs = listSpecs(args.spec).filter((spec) => {
+    const missing = specMissingModules(spec);
+    if (missing.length) {
+      console.log(`  skipping ${path.basename(spec)}: needs ${missing.join(", ")}`);
+      notInstalled.push(notInstalledRun(spec, missing));
+    }
+    return !missing.length;
+  });
   try {
     const exclusive = args.parallel > 1 ? specs.filter(isExclusive) : specs;
     const shared = specs.filter((s) => !exclusive.includes(s));
@@ -427,6 +456,7 @@ async function main() {
       await Promise.all(Array.from({ length: args.parallel }, worker));
     }
     for (const spec of specs) if (byspec.has(spec)) results.runs.push(...(byspec.get(spec).runs ?? []));
+    results.runs.push(...notInstalled);
   } finally {
     if (args.keepConfig) {
       console.log(`Module configurations and task group bindings left as the run ended them; restore with:\n  node scripts/module-config.mjs restore --file ${configBackup}\n  node scripts/baseline.mjs --restore-task-sources ${taskSourcesBackup}`);
@@ -441,6 +471,7 @@ async function main() {
     startedAt: startedAt.toISOString(),
     durationMs: Date.now() - startedAt.getTime(),
     baseUrl,
+    assembly: ASSEMBLY_DIR,
     browser: `${results.browserName ?? args.browser ?? "electron"} ${results.browserVersion ?? ""}`.trim(),
     cypressVersion: results.cypressVersion,
     tester: process.env.UAT_TESTER ?? process.env.USER ?? "automation",

@@ -401,7 +401,7 @@ describe('Cash transfer program update workflows', () => {
         // Assigned beneficiaries can be filtered
         // fixedColumns renders the filter row twice, and the column sits past the table's
         // horizontal scroll: both copies share the filter state, so type in the first.
-        cy.get('td input[aria-label="filter data by Educated Level"]')
+        cy.get('td input:is([aria-label="filter data by Educated Level"],[title="filter data by Educated Level"])')
           .first()
           .scrollIntoView()
           .clear({ force: true })
@@ -690,7 +690,7 @@ describe('Cash transfer program update workflows', () => {
         cy.get('@activeDistrict').then((district) => {
           // The pinned left columns render a second, clipped copy of the table, and
           // District sits outside the visible part of both: force the input.
-          cy.get('[role="dialog"] input[aria-label="filter data by District"]')
+          cy.get('[role="dialog"] input:is([aria-label="filter data by District"],[title="filter data by District"])')
             .first()
             .scrollIntoView()
             .clear({ force: true })

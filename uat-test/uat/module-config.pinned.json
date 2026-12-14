@@ -30,6 +30,7 @@
       "layer": "fe",
       "is_exposed": true,
       "configFile": "module-config/fe-core.release.json",
+      "requires": ["individual", "social_protection", "payroll"],
       "source": "https://release.openimis.org/api/graphql moduleConfigurations (fetched 2026-10-19)"
     }
   ]

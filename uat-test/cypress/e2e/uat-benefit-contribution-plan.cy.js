@@ -121,7 +121,7 @@ const openBundle = (code) => {
   cy.contains(/\d+ Contribution Plans Attached/);
 };
 
-const attachedTitle = () => cy.contains('.tableTitle', /Contribution Plans Attached/);
+const attachedTitle = () => cy.contains('.tableTitle, [class*="-tableTitle-"]', /Contribution Plans Attached/);
 const attachedPanel = () => attachedTitle().closest('.MuiPaper-root');
 // A replaced attached plan has its "Add New Version" and "Edit" buttons disabled.
 const isReplacedRow = (tr) => Cypress.$(tr)
@@ -211,7 +211,7 @@ describe('UAT Benefit plan - Contribution plans and bundles', () => {
       cy.contains('General Information');
       attachedTitle().should('contain.text', '0 Contribution Plans Attached');
       cy.contains('To start creating new Contribution Plan, you need to fill in General Information fields and click Save.');
-      attachedPanel().find('.paperHeaderAction button').should('be.disabled');
+      attachedPanel().find(':is(.paperHeaderAction,[class*="-paperHeaderAction-"]) button').should('be.disabled');
 
       cy.enterMuiInput('Code', bundle.code);
       cy.enterMuiInput('Name', bundle.name);
@@ -224,7 +224,7 @@ describe('UAT Benefit plan - Contribution plans and bundles', () => {
       rowsWith(bundle.code).should('have.length', 1).and('contain.text', bundle.name);
       openBundle(bundle.code);
       cy.assertMuiInputDisabled('Code', bundle.code);
-      attachedPanel().find('.paperHeaderAction button').should('not.be.disabled');
+      attachedPanel().find(':is(.paperHeaderAction,[class*="-paperHeaderAction-"]) button').should('not.be.disabled');
     });
 
     it('edits a contribution plan bundle (OCM-246)', () => {
@@ -239,7 +239,7 @@ describe('UAT Benefit plan - Contribution plans and bundles', () => {
 
     it('attaches a contribution plan (OCM-242)', () => {
       openBundle(bundle.code);
-      attachedPanel().find('.paperHeaderAction button').click();
+      attachedPanel().find(':is(.paperHeaderAction,[class*="-paperHeaderAction-"]) button').click();
       cy.contains('[role="dialog"]', 'Attach new contribution plan').should('be.visible');
       cy.contains('[role="dialog"] button', 'Create').should('be.disabled');
       cy.get('[role="dialog"]').contains('label', 'Contribution Plan')

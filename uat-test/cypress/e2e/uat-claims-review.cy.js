@@ -366,7 +366,7 @@ const journalFirst = () => cy.get('.MuiDrawer-paperAnchorRight li.jrnlItem, .Mui
 
 const expectJournal = (label) => {
   journalFirst().should('contain', label);
-  journalFirst().find('.jrnlIcon').should('contain', 'check_circle');
+  journalFirst().find(':is(.jrnlIcon,[class*="-jrnlIcon-"])').should('contain', 'check_circle');
 };
 
 const closeAlert = () => cy.get('[role="dialog"]').contains('button', /ok|close/i).click();
@@ -433,7 +433,7 @@ describe('Claim reviews (UAT)', () => {
           expect(inRange(r), `${r['Claim No.']} claimed ${r['Claimed Date']}`).to.be.true;
         });
       });
-      cy.contains('.paperHeaderTitle, .tableTitle h6', /\d+ Claims Found/).should('exist');
+      cy.contains('.paperHeaderTitle, [class*="-paperHeaderTitle-"], .tableTitle h6, [class*="-tableTitle-"] h6', /\d+ Claims Found/).should('exist');
 
       filter({ chfId: fam.head.chfId });
       searchNow();
@@ -442,7 +442,7 @@ describe('Claim reviews (UAT)', () => {
       filter({ code: claims[0].code });
       searchNow();
       expectRows((rows) => expect(rows.map((r) => r['Claim No.'])).to.deep.eq([claims[0].code]));
-      cy.contains('.paperHeaderTitle, .tableTitle h6', /(?<!\d)1 Claims Found/).should('exist');
+      cy.contains('.paperHeaderTitle, [class*="-paperHeaderTitle-"], .tableTitle h6, [class*="-tableTitle-"] h6', /(?<!\d)1 Claims Found/).should('exist');
 
       openReviews();
       filter({ review: 'Selected', chfId: fam.head.chfId });
@@ -582,7 +582,7 @@ describe('Claim reviews (UAT)', () => {
       expectJournal(`Select claim ${claim.code} for review`);
 
       openReview(claim);
-      cy.get('[aria-label="Deliver review"]').find('button').should('be.visible').click();
+      cy.get(':is([aria-label="Deliver review"],[title="Deliver review"])').find('button').should('be.visible').click();
       cy.waitForJournalProgress();
       expectJournal(`Deliver claim ${claim.code} review`);
 
@@ -592,7 +592,7 @@ describe('Claim reviews (UAT)', () => {
       expectRows((rows) => expect(rows[0]?.['Review Status']).to.eq('Delivered'));
       openReview(claim);
       cy.contains('label', 'Adjustment').siblings('.MuiInputBase-root').find('input, textarea').first().should('be.disabled');
-      cy.get('[aria-label="Deliver review"]').should('not.exist');
+      cy.get(':is([aria-label="Deliver review"],[title="Deliver review"])').should('not.exist');
     });
   });
 

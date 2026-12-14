@@ -16,6 +16,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { missingModules } from "./lib/assembly.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const PINNED_PROFILE = path.join(ROOT, "uat", "module-config.pinned.json");
@@ -138,6 +139,8 @@ export class AdminClient {
   async resetLoginFailures() {
     const listPath = "/api/admin/axes/accessattempt/";
     const page = await this.request(listPath);
+    // A backend without django-axes (older releases) has no lockout to clear.
+    if (page.status === 404) return 0;
     if (page.status !== 200) throw new Error(`Cannot list axes access attempts (HTTP ${page.status})`);
     const ids = [...page.text.matchAll(/name="_selected_action" value="([^"]+)"/g)].map((m) => m[1]);
     // One at a time: the bulk delete_selected action answers HTTP 500 on release.openimis.org.
@@ -164,9 +167,13 @@ export class AdminClient {
 
 function loadProfile(file) {
   // `configFile` entries keep large configurations (e.g. the fe-core menu) in their own file.
-  return JSON.parse(fs.readFileSync(file, "utf8")).configs.map(({ configFile, source, ...entry }) =>
-    configFile ? { ...entry, config: JSON.parse(fs.readFileSync(path.resolve(path.dirname(file), configFile), "utf8")) } : entry,
-  );
+  // An entry applies only when the assembly installs the backend modules it needs:
+  // `requires`, or for a backend configuration its own module (scripts/lib/assembly.mjs).
+  return JSON.parse(fs.readFileSync(file, "utf8")).configs
+    .filter(({ module, layer, requires }) => !missingModules(requires ?? (layer === "be" ? [module] : [])).length)
+    .map(({ configFile, source, requires, ...entry }) =>
+      configFile ? { ...entry, config: JSON.parse(fs.readFileSync(path.resolve(path.dirname(file), configFile), "utf8")) } : entry,
+    );
 }
 
 export async function connect(baseUrl, credentials) {

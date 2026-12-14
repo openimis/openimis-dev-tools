@@ -157,7 +157,7 @@ describe('Clients / Programs of individuals and groups', () => {
     cy.contains(`${groupCodes.length} Group Beneficiaries`, { timeout: TIMEOUTS.BACKEND_VALIDATION });
 
     // The program header above also has a "Code" field: type in the searcher's filter pane.
-    cy.contains('.paperHeaderTitle', 'Search Criteria').parents('.MuiPaper-root').first()
+    cy.contains('.paperHeaderTitle, [class*="-paperHeaderTitle-"]', 'Search Criteria').parents('.MuiPaper-root').first()
       .within(() => cy.enterMuiInput('Code', groupCodes[1]));
     cy.contains('button', 'Search').click();
     cy.contains('1 Group Beneficiaries', { timeout: TIMEOUTS.BACKEND_VALIDATION });

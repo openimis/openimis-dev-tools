@@ -8,6 +8,8 @@
 // calls to /api/graphql therefore reuse the app's token, and only when there is none or
 // it is refused fetch a new one, written back to localStorage for the app to use too.
 
+import { inputDefaults, withInputDefaults } from '../../scripts/lib/input-defaults.mjs';
+
 const STORAGE_KEY = 'csrfToken';
 const CSRF_ERROR = /CSRF token missing or incorrect/;
 
@@ -55,6 +57,12 @@ const withToken = (options, token) => (token ? { ...options, headers: { ...optio
 
 export function addCsrfToGraphqlRequests() {
   Cypress.Commands.overwrite('request', (originalFn, ...args) => {
+    // Fields the assembly requires that the specs' own mutations leave out (e.g. the
+    // baseline program on claims, items, services and products with the program module).
+    if (args.length === 1 && isGraphql(args[0])) {
+      const body = withInputDefaults(args[0].body, inputDefaults(Cypress.env('baseline')));
+      if (body !== args[0].body) args[0] = { ...args[0], body };
+    }
     const options = args[0];
     if (args.length !== 1 || !isGraphql(options) || hasCsrfHeader(options.headers)) {
       return originalFn(...args);

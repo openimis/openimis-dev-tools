@@ -136,7 +136,7 @@ KINDS.forEach((kind) => {
     it(`adds a medical ${kind.label} price list (OCM-${kind.ocm.add})`, () => {
       cy.visit(`/front/medical/pricelists/${kind.path}`);
       cy.contains(/\d+ Pricelists/);
-      cy.get('[aria-label="Add a new pricelist"]').find('button').click();
+      cy.get(':is([aria-label="Add a new pricelist"],[title="Add a new pricelist"])').find('button').click();
       cy.contains('New Pricelist').should('be.visible');
       cy.contains('h6', 'Details').should('be.visible');
 

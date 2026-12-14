@@ -14,6 +14,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Api, dayOffset, decodeId } from "./lib/api.mjs";
 import { ensureBaseline } from "./baseline.mjs";
+import { inputDefaults } from "./lib/input-defaults.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -39,6 +40,7 @@ function references(baseline) {
     icdId: baseline.diagnoses[0].id,
     officerId: baseline.users.officerR1d2.id,
     villageId: baseline.locations.r1d2m1v1.id,
+    inputDefaults: inputDefaults(baseline),
   };
 }
 
@@ -109,7 +111,7 @@ const newChfId = () => String(900000000 + ((Date.now() * 10 + (chfSeq += 1)) % 9
 
 // A family whose head is an adult man, optionally with a child member.
 async function createFamily(api, refs, { withChild = false } = {}) {
-  const head = { chfId: newChfId(), lastName: "UAT", otherNames: "Claimcheck", genderId: "M", dob: "1980-01-15", head: true };
+  const head = { chfId: newChfId(), lastName: "UAT", otherNames: "Claimcheck", genderId: "M", dob: "1980-01-15", cardIssued: false, head: true };
   await api.mutate("createFamily", "CreateFamilyMutationInput", {
     locationId: refs.villageId,
     poverty: false,
@@ -122,7 +124,7 @@ async function createFamily(api, refs, { withChild = false } = {}) {
   const family = { id: decodeId(headNode.family.id), uuid: headNode.family.uuid };
   const result = { family, head: { chfId: head.chfId, id: decodeId(headNode.id) } };
   if (withChild) {
-    const child = { chfId: newChfId(), lastName: "UAT", otherNames: "Child", genderId: "F", dob: dayOffset(-5 * 365) };
+    const child = { chfId: newChfId(), lastName: "UAT", otherNames: "Child", genderId: "F", dob: dayOffset(-5 * 365), cardIssued: false };
     await api.mutate("createInsuree", "CreateInsureeMutationInput", { ...child, familyId: family.id, head: false });
     const childNode = await api.one(`query($c: String!) { insurees(chfId: $c) { edges { node { id } } } }`, { c: child.chfId });
     result.child = { chfId: child.chfId, id: decodeId(childNode.id) };
@@ -222,7 +224,10 @@ export async function claimResult(api, code) {
 // - Today works since OP-3253: processing finds the price-list row created today
 //   (get_queryset_valid_at_date compared it with midnight), as validation did.
 // Earlier claims on the same day still count for frequencies, limits and maxima.
-const CARE_DAY = 0;
+// Releases without OP-3253 (e.g. 24.04) compare the validity of an item or service
+// created today (now) with the care date (midnight) and reject it: run them with
+// UAT_CLAIM_CARE_DAY=1 (care tomorrow).
+const CARE_DAY = Number(process.env.UAT_CLAIM_CARE_DAY ?? 0);
 const D = (offset = 0) => dayOffset(CARE_DAY + offset);
 
 // --- the cases --------------------------------------------------------------------
@@ -345,6 +350,7 @@ export async function prepareRun(baseUrl, credentials, baseline) {
   const api = new Api(baseUrl, "UAT claim checks");
   await api.login(credentials);
   const refs = references(baseline ?? (await ensureBaseline(baseUrl, credentials)));
+  api.inputDefaults = refs.inputDefaults;
   const tag = runTag();
   const spec = {
     ok: ["item", {}],
@@ -402,6 +408,7 @@ export async function prepareRun(baseUrl, credentials, baseline) {
 export async function prepareCase(baseUrl, credentials, run, caseId) {
   const api = new Api(baseUrl, "UAT claim checks");
   await api.login(credentials);
+  api.inputDefaults = run.refs.inputDefaults ?? {};
   const ctx = {
     api,
     refs: run.refs,

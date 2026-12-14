@@ -10,15 +10,17 @@ import { TIMEOUTS } from '../constants';
 // Why a form may keep its Save button disabled: required inputs without a value (MUI
 // marks their label with an asterisk) and fields in error (Mui-error, aria-invalid or
 // a validation error icon).
+const emptyRequiredLabels = (doc) => [...doc.querySelectorAll('label.Mui-required, label:has(.MuiFormLabel-asterisk)')]
+  .filter((label) => {
+    const box = label.closest('.MuiFormControl-root') ?? label.parentElement;
+    const input = box?.querySelector('input, textarea');
+    return input && !String(input.value).trim();
+  })
+  .map((label) => label.textContent.replace(/\*/g, '').trim());
+
 const emptyRequiredFields = (doc) => {
   const labelOf = (box) => box?.querySelector('label')?.textContent.replace(/\*/g, '').trim() || '(no label)';
-  const empty = [...doc.querySelectorAll('label.Mui-required, label:has(.MuiFormLabel-asterisk)')]
-    .filter((label) => {
-      const box = label.closest('.MuiFormControl-root') ?? label.parentElement;
-      const input = box?.querySelector('input, textarea');
-      return input && !String(input.value).trim();
-    })
-    .map((label) => label.textContent.replace(/\*/g, '').trim());
+  const empty = emptyRequiredLabels(doc);
   const invalid = [...doc.querySelectorAll('.MuiFormControl-root')]
     .filter((box) => box.querySelector('.Mui-error, [aria-invalid="true"], [data-testid="ErrorOutlineOutlinedIcon"]')
       || [...box.querySelectorAll('[class*="material-symbols"]')].some((el) => el.textContent.trim() === 'error'))
@@ -36,6 +38,20 @@ const KNOWN_SAVE_TITLES = [
 ];
 
 export function registerFormCommands() {
+  // Required fields an assembly adds to forms the specs do not know about, filled from
+  // the baseline before saving: the Program of the "program" module (Cameroon CSU) on
+  // medical items and services, products, claims... (see scripts/lib/input-defaults.mjs
+  // for the API side).
+  Cypress.Commands.add('fillAssemblyRequiredFields', () => {
+    const program = Cypress.env('baseline')?.program;
+    if (!program) return;
+    cy.document({ log: false }).then((doc) => {
+      emptyRequiredLabels(doc)
+        .filter((label) => /\bprogram/i.test(label))
+        .forEach((label) => cy.chooseMuiAutocomplete(label, program.name));
+    });
+  });
+
   // Wait for the journal-progress indicator to appear and then disappear.
   // This is the "async mutation finished" signal used throughout the app.
   // Waiting for the indicator to appear raced fast mutations, so this now waits on
@@ -69,6 +85,7 @@ export function registerFormCommands() {
   // first) and clicks the first non-disabled match.  Pass an explicit
   // title string to scope to a single candidate.
   Cypress.Commands.add('clickSave', (saveTitle) => {
+    cy.fillAssemblyRequiredFields();
     const titles = saveTitle ? [saveTitle] : KNOWN_SAVE_TITLES;
     cy.get('body', { timeout: TIMEOUTS.BACKEND_VALIDATION }).should(($body) => {
       const hit = titles.find((t) => $body.find(`:is([title="${t}"],[aria-label="${t}"]) button`).length);
@@ -132,7 +149,8 @@ export function registerFormCommands() {
   });
 
   Cypress.Commands.add('save', () => {
-    cy.get('[aria-label="Save changes"]')
+    cy.fillAssemblyRequiredFields();
+    cy.get(':is([aria-label="Save changes"],[title="Save changes"])')
       .find('button')
       .should('be.visible')
       .and(($button) => {
