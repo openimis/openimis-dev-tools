@@ -39,9 +39,13 @@ export class AdminClient {
   async request(urlPath, { method = "GET", form } = {}) {
     const headers = {
       Cookie: [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; "),
-      // Django's CSRF check compares the Referer with the host on POST.
       Referer: this.baseUrl + urlPath,
     };
+    // Send Origin on writes, as a browser does. Django checks it against
+    // CSRF_TRUSTED_ORIGINS and then skips its Referer check. Behind the stack's
+    // nginx (X-Forwarded-Proto https) Django sees every request as secure and
+    // rejects an http:// Referer, so an http base URL needs this to log in.
+    if (method !== "GET") headers.Origin = new URL(this.baseUrl).origin;
     let body;
     if (form) {
       headers["Content-Type"] = "application/x-www-form-urlencoded";
