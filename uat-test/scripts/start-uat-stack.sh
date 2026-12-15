@@ -23,6 +23,8 @@ set -euo pipefail
 
 UAT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEV_TOOLS="$(cd "${UAT_ASSEMBLY:-$UAT_DIR/..}" && pwd)"
+# Same assembly for the child processes (vite.uat.config.mjs, run-uat.mjs).
+export UAT_ASSEMBLY="$DEV_TOOLS"
 DB_NAME_UAT="${UAT_DB_NAME:-demo_imis}"
 BACKEND_PORT="${UAT_BACKEND_PORT:-8001}"
 FRONTEND_PORT="${UAT_FRONTEND_PORT:-3001}"
