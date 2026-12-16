@@ -12,6 +12,7 @@
 // Nothing is placed in region r2.
 import { baseline } from '../support/baseline';
 import { contributionPlanTypeArg } from '../support/helpers/schema';
+import { PRIMARY_BUTTON } from '../support/helpers/mui';
 
 const runId = Date.now().toString(36).slice(-5).toUpperCase();
 const TODAY = new Date();
@@ -109,7 +110,7 @@ const STATE = { DRAFT: 2, NEGOTIABLE: 4, EXECUTABLE: 5, COUNTER: 11 };
 
 // ------------------ UI helpers ------------------
 const dialog = () => cy.get('[role="dialog"]').filter(':visible').last();
-const confirmDialog = () => cy.get('[role="dialog"] button.primaryButton').filter(':visible').click();
+const confirmDialog = () => cy.get(`[role="dialog"] ${PRIMARY_BUTTON}`).filter(':visible').click();
 const fieldIn = (label) => dialog().contains('label', label, { matchCase: false }).siblings('.MuiInputBase-root');
 const selectIn = (label, value) => {
   fieldIn(label).find('[role="combobox"], [role="button"]').first().click();

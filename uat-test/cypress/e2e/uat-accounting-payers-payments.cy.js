@@ -6,6 +6,7 @@
 // Payments carry no location.
 import { baseline } from '../support/baseline';
 import { TIMEOUTS } from '../support/constants';
+import { PRIMARY_BUTTON } from '../support/helpers/mui';
 
 const runId = Date.now().toString(36).slice(-5).toUpperCase();
 const TODAY = new Date();
@@ -133,7 +134,7 @@ describe('UAT Accounting - Payers', () => {
       searchPayer(payer.name);
       rowAction(payer.name, 'Delete Payer');
       dialog().should('contain', 'Delete Payer').and('contain', `Are you sure to delete the payer ${payer.name}?`);
-      dialog().find('button.primaryButton').click();
+      dialog().find(PRIMARY_BUTTON).click();
       cy.waitForJournalProgress();
       cy.assertJournalFirstEntryContains(`Delete payer ${payer.name}`);
       cy.assertJournalNoFail();

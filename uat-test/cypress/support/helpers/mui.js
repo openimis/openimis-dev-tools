@@ -47,6 +47,10 @@ const SVG_ICONS = {
   },
 };
 
+// The confirm button of fe-core dialogs: class primaryButton, or JSS on an older fe-core
+// ("ConfirmDialog-primaryButton-12").
+export const PRIMARY_BUTTON = 'button:is(.primaryButton,[class*="-primaryButton-"])';
+
 // Journal drawer rows and their status icon: plain classes, or JSS ones
 // ("Connect(JournalDrawer)-jrnlItem-62") on an older fe-core.
 export const JOURNAL_ROW = 'li:is(.jrnlItem,[class*="-jrnlItem-"])';

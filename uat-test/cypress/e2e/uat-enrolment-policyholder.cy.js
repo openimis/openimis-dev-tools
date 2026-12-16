@@ -14,6 +14,7 @@
 import { baseline, locationPath } from '../support/baseline';
 import { TIMEOUTS } from '../support/constants';
 import { contributionPlanTypeArg } from '../support/helpers/schema';
+import { PRIMARY_BUTTON } from '../support/helpers/mui';
 
 const runId = Date.now().toString(36).slice(-5).toUpperCase();
 const TODAY = new Date();
@@ -120,7 +121,7 @@ const autocompleteIn = (label, value) => {
   cy.contains('[role="listbox"] li, li[role="option"]', value).click();
 };
 
-const confirmDialog = () => cy.get('[role="dialog"] button.primaryButton').filter(':visible').click();
+const confirmDialog = () => cy.get(`[role="dialog"] ${PRIMARY_BUTTON}`).filter(':visible').click();
 
 // Picks a date in the MUI X popper of the date field `label` inside `$scope` (dialogs
 // render the popper outside themselves, so the shared within-less helpers pick the
