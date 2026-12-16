@@ -1,4 +1,5 @@
 import { baseline } from '../support/baseline';
+import { SELECT_TRIGGER } from '../support/helpers/mui';
 
 // Administration > Registers and Extracts (OCM-231..233, 322..324, 697..702, 704..708).
 //
@@ -35,7 +36,7 @@ function openPage(url) {
 }
 
 function chooseBlockSelect(title, label, option) {
-  block(title).contains('label', label).siblings('.MuiInputBase-root').find('[role="combobox"]').click();
+  block(title).contains('label', label).siblings('.MuiInputBase-root').find(SELECT_TRIGGER).first().click();
   cy.contains('[role="listbox"] li', new RegExp(`^\\s*${Cypress._.escapeRegExp(option)}\\s*$`)).click();
 }
 
