@@ -29,7 +29,8 @@ export const lastSentMutationId = () => tracker.sent[tracker.sent.length - 1];
 // entry jumps to the top each time it is polled. Its rows show only a label and a
 // minute, so a row is told apart by the mutation it renders. fe-core JournalDrawer
 // keys each row "mutation-label<index>" (inside a "mutation<index>" fragment) in the
-// displayedMutations of MutationList; the React fiber of the <li> leads to both.
+// displayedMutations of MutationList; the React fiber of the <li> leads to both. Older
+// fe-core keeps displayedMutations in the JournalDrawer class component's state.
 // Returns that mutation, or null for a row that is not a mutation (the "more" row).
 export function journalMutationOf(li) {
   const fiberKey = Object.keys(li).find((key) => key.startsWith('__reactFiber$'));
@@ -37,7 +38,7 @@ export function journalMutationOf(li) {
   for (let fiber = fiberKey ? li[fiberKey] : null; fiber; fiber = fiber.return) {
     const match = index === null && /^mutation(?:-label)?(\d+)$/.exec(fiber.key ?? '');
     if (match) index = Number(match[1]);
-    const mutations = fiber.memoizedProps?.displayedMutations;
+    const mutations = fiber.memoizedProps?.displayedMutations ?? fiber.memoizedState?.displayedMutations;
     if (Array.isArray(mutations)) return index === null ? null : mutations[index] ?? null;
   }
   return null;
@@ -55,7 +56,8 @@ function journalRowsOf($rows, ids) {
   return Cypress.$(mapped.filter(([, m]) => ids.includes(m?.clientMutationId)).map(([li]) => li));
 }
 
-const JOURNAL_ROWS = 'ul.MuiList-root li.jrnlItem';
+// A plain class, or a JSS one ("Connect(JournalDrawer)-jrnlItem-62") on older fe-core.
+const JOURNAL_ROWS = 'ul.MuiList-root li:is(.jrnlItem,[class*="-jrnlItem-"])';
 
 // Wraps the page's fetch on every page load. Unlike cy.intercept, which Cypress clears
 // between tests, the listener also sees mutations sent from a nested describe's
