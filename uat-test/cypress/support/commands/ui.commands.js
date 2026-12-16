@@ -389,10 +389,13 @@ export function registerUiCommands() {
   Cypress.Commands.add('clickRowAction', (rowText, actionLabel) => {
     // "..." menu: a Material Symbols span ("more_horiz") or an SVG MoreHoriz icon.
     const moreButton = ($row) => $row.find('button').filter((_, b) => hasIcon(b, 'more_horiz'));
-    // Inline action: button text, or the tooltip label of an icon button.
+    // Inline action: button text, or the tooltip label of an icon button. Older lists
+    // name the object in the tooltip ("Delete item"): a tooltip starting with the action
+    // word counts too.
+    const tooltipMatches = (tip) => tip === actionLabel || (tip ?? '').startsWith(`${actionLabel} `);
     const inlineButton = ($row) => $row.find('button').filter((_, b) =>
       buttonLabel(b) === actionLabel
-      || [b, b.parentElement].some((el) => el && [el.getAttribute('aria-label'), el.getAttribute('title')].includes(actionLabel)));
+      || [b, b.parentElement].some((el) => el && [el.getAttribute('aria-label'), el.getAttribute('title')].some(tooltipMatches)));
     cy.contains('tr', rowText)
       .should(($row) => {
         expect(moreButton($row).length + inlineButton($row).length, `"${actionLabel}" action or "..." menu in the row`).to.be.above(0);

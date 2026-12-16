@@ -1,3 +1,5 @@
+import { SELECT_TRIGGER } from '../support/helpers/mui';
+
 // UAT: Benefit Plan / Medical items and medical services (create, modify, delete, history).
 // Codes are at most 6 characters and unique per run.
 const runId = Date.now().toString(36).slice(-5).toUpperCase();
@@ -131,7 +133,7 @@ const openByCode = (kind, code) => {
 const assertSelectEditable = (label) => {
   cy.contains('label', label, { matchCase: false })
     .closest('.MuiFormControl-root')
-    .find('[role="combobox"]')
+    .find(SELECT_TRIGGER)
     .should('exist')
     .and('not.have.attr', 'aria-disabled', 'true');
 };
