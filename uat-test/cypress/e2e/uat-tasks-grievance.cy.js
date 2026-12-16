@@ -61,11 +61,13 @@ function seedProgramWithBeneficiaries(code, name) {
   programId(code).then((id) => cy.visit(`/front/benefitPlans/benefitPlan/${id}`));
   // Upload is enabled once the program page has loaded.
   cy.contains('button', /^Upload$/, { timeout: TIMEOUTS.APP_LOAD }).should('not.be.disabled').click();
+  // Workflow first: the dialog stores the file once it has read it, from the form state
+  // of when it was chosen, which drops a workflow picked meanwhile.
+  cy.chooseMuiSelect('Workflow', 'Python Beneficiaries Upload');
   cy.get('[role="dialog"] input[type="file"]').selectFile(
     { contents: Cypress.Buffer.from(csv), fileName, mimeType: 'text/csv' },
     { force: true },
   );
-  cy.chooseMuiSelect('Workflow', 'Python Beneficiaries Upload');
   cy.get('[role="dialog"]').contains('button', 'Upload Beneficiaries').click();
   cy.contains('[role="dialog"] button', /^close$/i).click();
 
