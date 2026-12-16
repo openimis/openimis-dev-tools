@@ -121,7 +121,7 @@ function searchAllTasks(fill, filter) {
   fill();
   cy.wait(FILTER_DEBOUNCE_MS); // eslint-disable-line cypress/no-unnecessary-waiting
   cy.aliasGraphqlQuery(filter, 'allTaskSearch');
-  cy.contains('button', 'Search').click();
+  cy.clickSearch();
   cy.awaitSearcherRefresh('allTaskSearch');
   cy.waitForSearcherLoaded();
 }
@@ -190,7 +190,7 @@ function searchTaskGroups(code, policy) {
   if (policy) cy.chooseMuiSelect('Policy Status', policy);
   cy.wait(FILTER_DEBOUNCE_MS); // eslint-disable-line cypress/no-unnecessary-waiting
   cy.aliasNextGraphqlQuery('taskGroup(', 'taskGroupSearch');
-  cy.contains('button', 'Search').click();
+  cy.clickSearch();
   cy.awaitSearcherRefresh('taskGroupSearch');
   cy.waitForSearcherLoaded();
 }

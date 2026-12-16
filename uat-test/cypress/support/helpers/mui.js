@@ -1,0 +1,46 @@
+// Selectors and DOM tests that hold on every UI the suite runs against: the Vite
+// frontend (MUI 5+ / 9, Material Symbols icons) and older Create React App assemblies
+// (MUI v4 `@material-ui/*`, SVG icons without data-testid), e.g. a country assembly on
+// release 24.04. Use them instead of a selector that only one UI renders.
+
+// The element opening a Select's listbox: MUI 5+ renders `div[role="combobox"]`, MUI v4
+// `div[role="button"][aria-haspopup="listbox"]`. An Autocomplete's input is the
+// combobox itself on MUI 5+.
+export const SELECT_TRIGGER = '[role="combobox"], [aria-haspopup="listbox"]';
+
+// A clickable list row: `ListItemButton` on MUI 5+, `ListItem button` on v4.
+export const LIST_ITEM_BUTTON = '.MuiListItemButton-root, .MuiListItem-button';
+
+// A fe-core paper: the `paper` style class, named `<Component>-paper-<n>` by the CRA
+// dev server (production builds of both name it `paper` or `jss<n>`).
+export const PAPER = '.paper, [class*="-paper-"]';
+
+// The paper header title of fe-core pages and searchers.
+export const PAPER_TITLE = '.paperHeaderTitle, [class*="-paperHeaderTitle-"]';
+
+// Icons by their Material Symbols name. MUI 5+ SVG icons carry
+// data-testid="<Name>Icon"; v4 SVG icons only have their path, matched on its start.
+const SVG_ICONS = {
+  more_horiz: { testId: 'MoreHorizIcon', path: 'M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12' },
+  add: { testId: 'AddIcon', path: 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z' },
+  delete: { testId: 'DeleteIcon', path: 'M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z' },
+  edit: { testId: 'EditIcon', path: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25z' },
+};
+
+// True when `el` (a button) shows the icon `name` (Material Symbols name, e.g. "more_horiz").
+export function hasIcon(el, name) {
+  if ([...el.querySelectorAll('[class*="material-symbols"], .material-icons')]
+    .some((span) => span.textContent.trim() === name)) return true;
+  const svg = SVG_ICONS[name];
+  if (!svg) return false;
+  if (el.querySelector(`[data-testid="${svg.testId}"]`)) return true;
+  return [...el.querySelectorAll('svg path')].some((p) => (p.getAttribute('d') || '').startsWith(svg.path));
+}
+
+// The text of a button without its icon: a Material Symbols icon is text too
+// ("deleteDelete").
+export function buttonLabel(button) {
+  return [...button.childNodes]
+    .filter((n) => !(n.nodeType === 1 && (n.matches('[class*="material-symbols"], svg') || n.querySelector('[class*="material-symbols"]'))))
+    .map((n) => n.textContent).join('').trim();
+}

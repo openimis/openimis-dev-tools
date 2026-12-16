@@ -84,7 +84,7 @@ export function registerProgramCommands() {
     // 10 a page) answers too early and may not hold the program.
     cy.aliasGraphqlQuery(`name_Icontains: "${programName}"`, 'programSearch');
     cy.enterMuiInput('Name', programName);
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     return cy.wait('@programSearch', { timeout: TIMEOUTS.SERVER_RESULT })
       .its('response.body.data.benefitPlan.totalCount');
   });

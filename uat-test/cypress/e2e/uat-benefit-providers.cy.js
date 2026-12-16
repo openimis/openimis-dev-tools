@@ -96,7 +96,7 @@ const searchHf = (filters = {}) => {
   cy.visit('/front/location/healthFacilities');
   cy.waitForSearcherLoaded();
   Object.entries(filters).forEach(([label, value]) => cy.enterMuiInput(label, value));
-  cy.contains('button', 'Search').click({ force: true });
+  cy.clickSearch();
   cy.waitForSearcherLoaded();
 };
 
@@ -240,7 +240,7 @@ describe('Benefit Plan - Providers - Health facilities', () => {
         $rows.toArray().forEach((row) => expect(row.innerText, `row ${row.innerText.split('\t')[0]}`).to.include(text));
       });
     const search = () => {
-      cy.contains('button', 'Search').click({ force: true });
+      cy.clickSearch();
       cy.waitForSearcherLoaded();
     };
 
@@ -379,7 +379,7 @@ describe('Benefit Plan - Providers - Health facilities', () => {
     cy.waitForSearcherLoaded();
     cy.enterMuiInput('Code', hfModify.code);
     cy.contains('label', 'Show historical values').find('input[type="checkbox"]').check({ force: true });
-    cy.contains('button', 'Search').click({ force: true });
+    cy.clickSearch();
     cy.waitForSearcherLoaded();
     cy.contains('tbody tr', hfModify.name).should('exist');
     cy.contains('tbody tr', updated.name).should('exist');
@@ -405,7 +405,7 @@ describe('Benefit Plan - Providers - Health facilities', () => {
     cy.get('tbody').should('not.contain', hfDelete.code);
 
     cy.contains('label', 'Show historical values').find('input[type="checkbox"]').check({ force: true });
-    cy.contains('button', 'Search').click({ force: true });
+    cy.clickSearch();
     cy.waitForSearcherLoaded();
     cy.contains('tbody tr', hfDelete.code).should('exist');
     cy.then(() => expect(rowLeftAfterDelete, 'deleted HF still listed (greyed) after the journal completed').to.be.false);

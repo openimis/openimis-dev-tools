@@ -83,7 +83,7 @@ const findClaim = (code) => {
   cy.waitForSearcherLoaded({});
   cy.chooseMuiSelect('Claim Status', 'Any');
   cy.enterMuiInput('Claim No.', code);
-  cy.contains('button', 'Search').click({ force: true });
+  cy.clickSearch();
   return cy.contains('tbody tr', code);
 };
 

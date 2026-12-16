@@ -160,7 +160,7 @@ const searchContract = (contract) => {
   cy.enterMuiInput('Code', contract.code);
   // Wait for the search's own result: a row clicked in the list it replaces loses its selection.
   cy.aliasGraphqlQuery('contract(', 'contractSearch');
-  cy.contains('button', 'Search').click({ force: true });
+  cy.clickSearch();
   cy.awaitSearcherRefresh('contractSearch');
   cy.contains('tbody tr', contract.code).should('have.length', 1);
 };
@@ -269,7 +269,7 @@ describe('UAT Enrolment - Contracts', () => {
       cy.waitForJournalProgress();
       cy.assertJournalFirstEntryContains('Create Contract Detail');
       cy.assertJournalNoFail();
-      cy.contains('button', 'Search').click({ force: true });
+      cy.clickSearch();
       searcherTitle(/2 Contract Details Found/).should('exist');
     });
   });
@@ -313,7 +313,7 @@ describe('UAT Enrolment - Contracts', () => {
       cy.waitForJournalProgress();
       cy.assertJournalFirstEntryContains('Delete Contract Detail');
       cy.assertJournalNoFail();
-      cy.contains('button', 'Search').click({ force: true });
+      cy.clickSearch();
       searcherTitle(/0 Contract Details Found/).should('exist');
     });
   });

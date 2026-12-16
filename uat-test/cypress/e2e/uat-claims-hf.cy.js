@@ -322,7 +322,7 @@ const search = ({ status = 'Any', code, chfId } = {}) => {
   cy.chooseMuiSelect('Claim Status', status);
   if (code !== undefined) cy.enterMuiInput('Claim No.', code);
   if (chfId !== undefined) cy.enterMuiInput('Insuree No.', chfId);
-  cy.contains('button', 'Search').click({ force: true });
+  cy.clickSearch();
 };
 
 const moreMenu = () =>
@@ -549,7 +549,7 @@ describe('Health Facility Claims (UAT)', () => {
       openList();
       search({ status: 'Any', chfId: fam.head.chfId });
       cy.chooseMuiAutocomplete('Medical Service', run.m.svc.code);
-      cy.contains('button', 'Search').click({ force: true });
+      cy.clickSearch();
       expectRows((rows) => expect(rows.map((r) => r['Claim No.'])).to.deep.eq([entered.code]));
     });
 
@@ -560,7 +560,7 @@ describe('Health Facility Claims (UAT)', () => {
       search({ status: 'Any', chfId: fam.head.chfId });
       cy.selectDateFromCalendar('Claimed From', D(4));
       cy.selectDateFromCalendar('Claimed To', D(6));
-      cy.contains('button', 'Search').click({ force: true });
+      cy.clickSearch();
       expectRows((rows) => expect(rows.map((r) => r['Claim No.'])).to.deep.eq([checked.code]));
     });
 

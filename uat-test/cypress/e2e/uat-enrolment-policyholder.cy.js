@@ -167,7 +167,7 @@ const countOf = (regex) => searcherTitle(regex).invoke('text').then((t) => Numbe
 const openPolicyHolder = (ph) => {
   cy.visit('/front/policyHolders');
   cy.enterMuiInput('Code', ph.code);
-  cy.contains('button', 'Search').click({ force: true });
+  cy.clickSearch();
   cy.contains('tbody tr', ph.code).should('have.length', 1);
   rowAction(ph.code, 'Edit');
   cy.contains(`Policy Holder ${ph.code} - ${ph.tradeName}`).should('be.visible');
@@ -318,10 +318,10 @@ describe('UAT Enrolment - Policy holders', () => {
       cy.assertJournalNoFail();
       // Collapse the journal drawer opened above: expanded, it covers the filter checkbox.
       cy.get('.MuiDrawer-paperAnchorRight button, .MuiDrawer-anchorRight .MuiDrawer-paper button').first().click();
-      cy.contains('button', 'Search').click({ force: true });
+      cy.clickSearch();
       searcherTitle(/0 Contribution Plan Bundles Found/).should('exist');
       cy.contains('label', 'Show Deleted Contribution Plan Bundles').click();
-      cy.contains('button', 'Search').click({ force: true });
+      cy.clickSearch();
       firstRow().should(($row) => expect(rowValues($row)).to.contain(`CB${runId}`));
     });
   });
@@ -393,10 +393,10 @@ describe('UAT Enrolment - Policy holders', () => {
       cy.waitForJournalProgress();
       cy.assertJournalFirstEntryContains(`Delete Policy Holder Insuree from ${ph.code}`);
       cy.assertJournalNoFail();
-      cy.contains('button', 'Search').click({ force: true });
+      cy.clickSearch();
       searcherTitle(/0 Policy Holder Insurees Found/).should('exist');
       cy.contains('label', 'Show Deleted Insurees').click();
-      cy.contains('button', 'Search').click({ force: true });
+      cy.clickSearch();
       firstRow().should(($row) => expect(rowValues($row)).to.contain(head.lastName));
     });
   });
@@ -406,7 +406,7 @@ describe('UAT Enrolment - Policy holders', () => {
       cy.visit('/front/policyHolderUsers');
       cy.waitForSearcherLoaded();
       cy.chooseMuiSelect('Policy Holder', ph.code);
-      cy.contains('button', 'Search').click({ force: true });
+      cy.clickSearch();
       // Searching the filter refetches the list: wait for the rows of this policy holder
       // only, so a row action is not clicked on a row about to be replaced.
       cy.get('tbody').should(($body) => {
@@ -431,7 +431,7 @@ describe('UAT Enrolment - Policy holders', () => {
         cy.waitForJournalProgress();
         cy.assertJournalFirstEntryContains(`is added on`);
         cy.assertJournalNoFail();
-        cy.contains('button', 'Search').click({ force: true });
+        cy.clickSearch();
         searcherTitle(/1 Policy Holder Users Found/).should('exist');
         cy.contains('tbody tr', user.username).should('contain', ph.code);
       });
@@ -450,7 +450,7 @@ describe('UAT Enrolment - Policy holders', () => {
         cy.waitForJournalProgress();
         cy.assertJournalFirstEntryContains('is replacing');
         cy.assertJournalNoFail();
-        cy.contains('button', 'Search').click({ force: true });
+        cy.clickSearch();
         cy.contains('tbody tr', replacement.username).should('exist');
       });
     });
@@ -493,10 +493,10 @@ describe('UAT Enrolment - Policy holders', () => {
         cy.waitForJournalProgress();
         cy.assertJournalFirstEntryContains('is removed from');
         cy.assertJournalNoFail();
-        cy.contains('button', 'Search').click({ force: true });
+        cy.clickSearch();
         searcherTitle(/0 Policy Holder Users Found/).should('exist');
         cy.contains('label', 'Show Deleted Users').click();
-        cy.contains('button', 'Search').click({ force: true });
+        cy.clickSearch();
         cy.contains('tbody tr', user.username, { timeout: TIMEOUTS.SERVER_RESULT }).should('exist');
       });
     });

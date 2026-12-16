@@ -118,7 +118,7 @@ const searchGroups = (label, value) => {
   cy.visit('/front/groups');
   cy.contains(/\d+ Groups Found/, { timeout: TIMEOUTS.BACKEND_VALIDATION });
   cy.enterMuiInput(label, value);
-  cy.contains('button', 'Search').click();
+  cy.clickSearch();
   cy.waitForSearcherLoaded();
 };
 
@@ -134,7 +134,7 @@ const openAndAssignTask = (entity) => {
     cy.visit('/front/AllTasks');
     cy.contains('Tasks Found', { timeout: TIMEOUTS.BACKEND_VALIDATION });
     cy.enterMuiInput('Entity', entity);
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.waitForSearcherLoaded();
     cy.get('body').then(($body) => {
       if ($body.find('table tbody tr').toArray().some((tr) => tr.innerText.includes(entity))) return;
@@ -259,7 +259,7 @@ describe('Clients / Groups', () => {
     cy.contains('tr', people.child.lastName);
 
     cy.enterMuiInput('First Name', people.child.firstName);
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.waitForSearcherLoaded();
     tableRows().should('have.length', 1).and('contain', people.child.lastName);
   });
@@ -291,7 +291,7 @@ describe('Clients / Groups', () => {
     tableRows().should('have.length.at.least', 2);
 
     cy.enterMuiInput('Head', people.head.lastName);
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.wait('@history');
     cy.waitForSearcherLoaded();
     tableRows().should(($rows) => {
@@ -302,7 +302,7 @@ describe('Clients / Groups', () => {
     cy.contains('button', /Reset/).click();
     cy.wait('@history');
     pickDate('Date updated after', yesterday);
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.wait('@history').its('request.body').then((body) => expect(JSON.stringify(body), 'date filter sent').to.contain('dateUpdated_Gte'));
     cy.waitForSearcherLoaded();
     tableRows().should('have.length.at.least', 2);
@@ -310,13 +310,13 @@ describe('Clients / Groups', () => {
     cy.contains('button', /Reset/).click();
     cy.wait('@history');
     pickDate('Date updated before', yesterday);
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.wait('@history').its('request.body').then((body) => expect(JSON.stringify(body), 'date filter sent').to.contain('dateUpdated_Lte'));
     cy.contains('0 Historical Records Found', { timeout: TIMEOUTS.BACKEND_VALIDATION });
 
     cy.contains('button', /Reset/).click();
     cy.wait('@history');
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.waitForSearcherLoaded();
     tableRows().should('have.length.at.least', 2);
   });
@@ -341,14 +341,14 @@ describe('Clients / Groups', () => {
     ['Source', 'Type', 'Entity', 'Task Group', 'Date Created', 'Status'].forEach((header) => cy.contains('th', header));
 
     cy.chooseMuiSelect('Status', 'COMPLETED');
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.contains('1 Tasks Found', { timeout: TIMEOUTS.BACKEND_VALIDATION });
     tableRows().should('have.length', 1).and('contain', 'COMPLETED');
 
     cy.contains('button', /Reset/).click();
     cy.contains('2 Tasks Found', { timeout: TIMEOUTS.BACKEND_VALIDATION });
     cy.chooseMuiSelect('Task Group', 'any');
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.contains('1 Tasks Found', { timeout: TIMEOUTS.BACKEND_VALIDATION });
     tableRows().should('have.length', 1).and('contain', 'any');
 

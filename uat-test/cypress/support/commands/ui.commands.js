@@ -1,5 +1,6 @@
 import { routeFor } from '../routes';
 import { TIMEOUTS } from '../constants';
+import { SELECT_TRIGGER, hasIcon, buttonLabel } from '../helpers/mui';
 // The label of a field. With { editable: true }, the first one whose field is not
 // read-only: a page can show the same label twice, e.g. an insuree's form under its
 // family head's read-only summary, and cy.contains would return the head's.
@@ -383,17 +384,11 @@ export function registerUiCommands() {
   // behind a "..." button (MoreHoriz icon) opening a menu; older ones render
   // the action as a button in the row. Handles both.
   Cypress.Commands.add('clickRowAction', (rowText, actionLabel) => {
-    // "..." menu: an SVG icon (MoreHorizIcon) or a Material Symbols span ("more_horiz").
-    const moreButton = ($row) => $row.find('button').filter((_, b) =>
-      !!b.querySelector('[data-testid="MoreHorizIcon"]')
-      || [...b.querySelectorAll('[class*="material-symbols"]')].some((el) => el.textContent.trim() === 'more_horiz'));
-    // Inline action: button text, or the tooltip label of an icon button. The text leaves
-    // out a Material Symbols start icon, whose glyph name is text too ("deleteDelete").
-    const labelOf = (b) => [...b.childNodes]
-      .filter((n) => !(n.nodeType === 1 && (n.matches('[class*="material-symbols"]') || n.querySelector('[class*="material-symbols"]'))))
-      .map((n) => n.textContent).join('').trim();
+    // "..." menu: a Material Symbols span ("more_horiz") or an SVG MoreHoriz icon.
+    const moreButton = ($row) => $row.find('button').filter((_, b) => hasIcon(b, 'more_horiz'));
+    // Inline action: button text, or the tooltip label of an icon button.
     const inlineButton = ($row) => $row.find('button').filter((_, b) =>
-      labelOf(b) === actionLabel
+      buttonLabel(b) === actionLabel
       || [b, b.parentElement].some((el) => el && [el.getAttribute('aria-label'), el.getAttribute('title')].includes(actionLabel)));
     cy.contains('tr', rowText)
       .should(($row) => {
@@ -408,6 +403,51 @@ export function registerUiCommands() {
           cy.wrap(inlineButton($row).first()).click({ force: true });
         }
       });
+  });
+
+  // Clicks an action of a searcher's results header (e.g. "Submit Selected"). fe-core
+  // shows up to two actions as buttons and more behind a "..." menu, so the same action
+  // is a button or a menu item depending on how many apply to the selection.
+  Cypress.Commands.add('clickSearcherAction', (actionLabel) => {
+    const outsideRows = (b) => !b.closest('tbody') && Cypress.$(b).is(':visible');
+    cy.get('body').should(($body) => {
+      const found = $body.find('button').filter((_, b) => outsideRows(b)
+        && (buttonLabel(b).toLowerCase() === actionLabel.toLowerCase() || hasIcon(b, 'more_horiz')));
+      expect(found.length, `"${actionLabel}" button or "..." menu`).to.be.above(0);
+    }).then(($body) => {
+      const $buttons = $body.find('button').filter((_, b) => outsideRows(b));
+      const $direct = $buttons.filter((_, b) => buttonLabel(b).toLowerCase() === actionLabel.toLowerCase());
+      if ($direct.length) {
+        cy.wrap($direct.first()).click();
+      } else {
+        cy.wrap($buttons.filter((_, b) => hasIcon(b, 'more_horiz')).first()).click();
+        cy.contains('[role="menuitem"]', actionLabel).should('be.visible').click();
+      }
+    });
+  });
+
+  // Clicks the searcher's Search button, found by its exact label: a menu entry can
+  // contain the word (older assemblies show an untranslated "openSearch" menu, which
+  // cy.contains('button', 'Search') picks first).
+  Cypress.Commands.add('clickSearch', () => {
+    cy.get('button').filter((_, b) => /^search$/i.test(buttonLabel(b))).first().click({ force: true });
+  });
+
+  // Clicks the searcher's Search button until the results satisfy `accept($rows)` (the
+  // body rows). Old searchers apply a typed filter after a debounce, so a Search click
+  // right after typing can run the previous filters.
+  Cypress.Commands.add('searchUntil', (accept, { tries = 5 } = {}) => {
+    const attempt = (left) => {
+      cy.clickSearch();
+      cy.waitForSearcherLoaded();
+      cy.get('table').then(($tables) => {
+        const $rows = $tables.find('tbody tr');
+        if (accept($rows) || left <= 1) return;
+        // eslint-disable-next-line cypress/no-unnecessary-waiting
+        cy.wait(500).then(() => attempt(left - 1));
+      });
+    };
+    attempt(tries);
   });
 
   Cypress.Commands.add('verifyMuiInputValue', (label, expectedValue, inputTag = 'input', { editable = false } = {}) => {
@@ -434,7 +474,7 @@ export function registerUiCommands() {
   Cypress.Commands.add('verifyMuiSelectValue', (label, expectedValue) => {
     cy.contains('label', label, { matchCase: false })
       .siblings('.MuiInputBase-root')
-      .find('[role="combobox"]')
+      .find(SELECT_TRIGGER)
       .first()
       .should(($field) => {
         const actual = $field.is('input') ? String($field.val()) : $field.text();

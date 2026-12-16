@@ -173,7 +173,7 @@ describe('Payment plan workflows', () => {
       // Apply a filter that matches nothing → the list narrows.
       cy.aliasGraphqlQuery('paymentPlan(', 'ppResetFilter');
       cy.enterMuiInput('Code', 'NO_SUCH_CODE_XYZ');
-      cy.contains('button', 'Search').click();
+      cy.clickSearch();
       cy.awaitSearcherRefresh('ppResetFilter', 'Payment Plans Found');
       readCount().then((filteredCount) => {
         expect(filteredCount, 'filtered count').to.be.lessThan(defaultCount);

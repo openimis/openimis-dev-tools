@@ -474,7 +474,7 @@ describe('Cash transfer program update workflows', () => {
 
             cy.contains('button', 'Projects').click()
             cy.contains('label', 'Show Deleted').click()
-            cy.contains('button', 'Search').click()
+            cy.clickSearch()
 
             cy.contains('td', name)
               .parent('tr').within(() => {
@@ -802,7 +802,7 @@ describe('Cash transfer program update workflows', () => {
 
             cy.contains('button', 'Projects').click()
             cy.contains('label', 'Show Deleted').click()
-            cy.contains('button', 'Search').click()
+            cy.clickSearch()
 
             cy.contains('td', name)
               .parent('tr').within(() => {

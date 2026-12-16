@@ -83,7 +83,7 @@ const searchPlans = (code, { showDeleted = false } = {}) => {
   cy.contains('Contribution Plans Found');
   cy.enterMuiInput('Code', code);
   if (showDeleted) tickFilter('Show Deleted');
-  cy.contains('button', 'Search').click();
+  cy.clickSearch();
   cy.waitForSearcherLoaded();
 };
 
@@ -93,7 +93,7 @@ const searchBundles = (code, { showDeleted = false, showHistory = false } = {}) 
   cy.enterMuiInput('Code', code);
   if (showDeleted) tickFilter('Show Deleted');
   if (showHistory) tickFilter('Show History');
-  cy.contains('button', 'Search').click();
+  cy.clickSearch();
   cy.waitForSearcherLoaded();
 };
 

@@ -33,7 +33,7 @@ const goToExistingFamilyForm = (head) => {
 
   cy.enterMuiInput('Head Ins. No.', head.chfId, 'input');
   cy.scrollTo('right', { ensureScrollable: false });
-  cy.contains('button', 'Search').click({ force: true });
+  cy.clickSearch();
 
   cy.openRowByValue(head.chfId);
 };
@@ -70,7 +70,7 @@ const verifyPolicyRemoved = (head, policy) => {
   goToFamilyList();
 
   cy.enterMuiInput('Head Ins. No.', head.chfId, 'input');
-  cy.contains('button', 'Search').click({ force: true });
+  cy.clickSearch();
 
   cy.get('body').then(($body) => {
     const exists = $body.find('tr').toArray().some(row =>

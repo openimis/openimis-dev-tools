@@ -73,7 +73,7 @@ const searchProducts = (code, { history = false } = {}) => {
   cy.contains(/\d+ Products/);
   cy.enterMuiInput('Code', code);
   if (history) cy.contains('label', 'Show Historical Values').find('input[type="checkbox"]').check({ force: true });
-  cy.contains('button', 'Search').click({ force: true });
+  cy.clickSearch();
   cy.waitForSearcherLoaded();
 };
 

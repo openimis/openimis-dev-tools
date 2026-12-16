@@ -67,7 +67,7 @@ export function registerPaymentPointCommands() {
     }
 
     cy.aliasGraphqlQuery('paymentPoint(', 'paymentPointSearch');
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.awaitSearcherRefresh('paymentPointSearch', 'Payment Points Found');
   });
 

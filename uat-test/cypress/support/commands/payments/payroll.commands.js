@@ -215,7 +215,7 @@ export function registerPayrollCommands() {
     }
 
     cy.aliasGraphqlQuery('payroll(', 'payrollSearch');
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.awaitSearcherRefresh('payrollSearch', 'Payrolls Found');
   });
 
@@ -399,7 +399,7 @@ export function registerPayrollCommands() {
     cy.contains('Payrolls Found', { timeout: TIMEOUTS.BACKEND_VALIDATION });
     cy.enterMuiInput('Name', payrollName);
     cy.aliasGraphqlQuery('payroll(', 'approvedPayrollSearch_close');
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.awaitSearcherRefresh('approvedPayrollSearch_close');
 
     cy.contains('table tbody tr', payrollName)
@@ -502,7 +502,7 @@ export function registerPayrollCommands() {
     cy.contains('Payrolls Found', { timeout: TIMEOUTS.BACKEND_VALIDATION });
     cy.enterMuiInput('Name', payrollName);
     cy.aliasGraphqlQuery('payroll(', 'approvedPayrollSearch');
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.awaitSearcherRefresh('approvedPayrollSearch');
 
     cy.contains('table tbody tr', payrollName)
@@ -552,7 +552,7 @@ export function registerPayrollCommands() {
     // from previous test runs and the list paginates (default 10 per page).
     cy.enterMuiInput('Name', payrollName);
     cy.aliasGraphqlQuery('payroll(', 'pendingPayrollSearch');
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.awaitSearcherRefresh('pendingPayrollSearch');
     cy.contains('table tbody tr', payrollName)
       .should('exist')

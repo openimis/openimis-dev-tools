@@ -65,7 +65,7 @@ function searchList(route, name) {
   // could satisfy the wait and the filtered one then reload the rows under the next step
   // (it closed the reconciliation summary dialog opened from a row).
   cy.aliasGraphqlQuery(`name_Icontains: ${JSON.stringify(name)}`, 'payrollListSearch');
-  cy.contains('button', 'Search').click();
+  cy.clickSearch();
   cy.awaitSearcherRefresh('payrollListSearch');
   cy.waitForSearcherLoaded();
 }
@@ -104,7 +104,7 @@ function approveTask(entity, type) {
   // also alias other task queries of the page. The filtered search is scanned in Python on
   // the server (OP-3332) and takes longer than other list queries.
   cy.aliasGraphqlQuery(`entityString_Icontains: ${JSON.stringify(entity)}`, 'approveTaskSearch');
-  cy.contains('button', 'Search').click();
+  cy.clickSearch();
   cy.wait('@approveTaskSearch', { timeout: TIMEOUTS.SERVER_RESULT, responseTimeout: TIMEOUTS.SERVER_RESULT * 3 });
   cy.waitForSearcherLoaded();
   cy.get('table tbody tr', { timeout: TIMEOUTS.BACKEND_VALIDATION })
@@ -305,7 +305,7 @@ describe('Payrolls and projects of a program with active beneficiaries', () => {
     cy.enterMuiInput('Entity', failedPayrollName);
     cy.wait(FILTER_DEBOUNCE_MS); // eslint-disable-line cypress/no-unnecessary-waiting
     cy.aliasGraphqlQuery('task(', 'failedPayrollTask');
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.awaitSearcherRefresh('failedPayrollTask');
     cy.contains('table tbody tr', 'accept_payroll').should('contain', failedPayrollName);
   });

@@ -226,7 +226,7 @@ export function registerPaymentPlanCommands() {
     }
 
     cy.aliasGraphqlQuery('paymentPlan(', 'paymentPlanSearch');
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.awaitSearcherRefresh('paymentPlanSearch', /Payment Plans Found/);
   });
 

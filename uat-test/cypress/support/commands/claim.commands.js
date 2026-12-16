@@ -62,7 +62,7 @@ export function claimCommands() {
     Cypress.Commands.add('openFirstRejectedClaim', () => {
         cy.goToList('Claims', 'Health Facility Claims');
         cy.selectDropdown('Claim Status', 'Rejected');
-        cy.contains('button', 'Search').click({ force: true });
+        cy.clickSearch();
         cy.waitForGraphQL('search')
         cy.openFirstRow('Claim No.');
     });
@@ -187,7 +187,7 @@ export function claimCommands() {
 
     Cypress.Commands.add('searchInput', (label, value) => {
         cy.enterMuiInput(label, value, 'input');
-        cy.contains('button', 'Search').click({ force: true });
+        cy.clickSearch();
         cy.waitForGraphQL('search');
         cy.get(SELECTORS.table).should('be.visible');
     });
@@ -215,7 +215,7 @@ export function claimCommands() {
     Cypress.Commands.add('filterInputValue', (identifier, value) => {
         cy.contains('button', 'Reset filters').click({ force: true });
         cy.enterMuiInput(identifier, value);
-        cy.contains('button', 'Search').click({ force: true });
+        cy.clickSearch();
         cy.waitForGraphQL('search');
     });
 

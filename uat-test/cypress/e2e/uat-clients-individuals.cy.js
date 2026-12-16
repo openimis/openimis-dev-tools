@@ -95,7 +95,7 @@ const searchIndividuals = (label, value) => {
   cy.visit('/front/individuals');
   cy.contains(/\d+ Individuals Found/, { timeout: TIMEOUTS.BACKEND_VALIDATION });
   cy.enterMuiInput(label, value);
-  cy.contains('button', 'Search').click();
+  cy.clickSearch();
   cy.waitForSearcherLoaded();
 };
 
@@ -186,7 +186,7 @@ const openAndAssignTask = (entity, texts = []) => {
     cy.visit('/front/AllTasks');
     cy.contains('Tasks Found', { timeout: TIMEOUTS.BACKEND_VALIDATION });
     cy.enterMuiInput('Entity', entity);
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.waitForSearcherLoaded();
     cy.get('body').then(($body) => {
       const found = $body.find('table tbody tr').toArray().some((tr) => all.every((t) => tr.innerText.includes(t)));
@@ -263,7 +263,7 @@ describe('Clients / Individuals', () => {
     ['First Name', 'Last Name', 'Day of birth'].forEach((header) => cy.contains('th', header));
     // Actions are checked on a spec-seeded row, not whichever record sorts first.
     cy.enterMuiInput('Last Name', people.reject.lastName);
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.waitForSearcherLoaded();
     cy.contains('table tbody tr', people.reject.lastName).within(() => {
       cy.get(':is([title="Edit"],[aria-label="Edit"])').should('exist');
@@ -454,14 +454,14 @@ describe('Clients / Individuals', () => {
 
     // The first version had the old first name only.
     setTabFilter('First Name', people.audited.firstName);
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.wait('@history');
     everyRow((text) => text.includes(people.audited.firstName) && !text.includes('Augustina'), 'old first name only');
 
     cy.contains('button', /Reset/).click();
     cy.wait('@history');
     pickDate('Date updated after', yesterday);
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.wait('@history').its('request.body').then((body) => expect(JSON.stringify(body), 'date filter sent').to.contain('dateUpdated_Gte'));
     cy.waitForSearcherLoaded();
     tableRows().should('have.length.at.least', 2);
@@ -469,13 +469,13 @@ describe('Clients / Individuals', () => {
     cy.contains('button', /Reset/).click();
     cy.wait('@history');
     pickDate('Date updated before', yesterday);
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.wait('@history').its('request.body').then((body) => expect(JSON.stringify(body), 'date filter sent').to.contain('dateUpdated_Lte'));
     cy.contains('0 Historical Records Found', { timeout: TIMEOUTS.BACKEND_VALIDATION });
 
     cy.contains('button', /Reset/).click();
     cy.wait('@history');
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.waitForSearcherLoaded();
     tableRows().should('have.length.at.least', 2);
   });
@@ -488,14 +488,14 @@ describe('Clients / Individuals', () => {
     ['Source', 'Type', 'Entity', 'Task Group', 'Date Created', 'Status'].forEach((header) => cy.contains('th', header));
 
     cy.chooseMuiSelect('Status', 'COMPLETED');
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.contains('1 Tasks Found', { timeout: TIMEOUTS.BACKEND_VALIDATION });
     tableRows().should('have.length', 1).and('contain', 'COMPLETED');
 
     cy.contains('button', /Reset/).click();
     cy.contains('2 Tasks Found', { timeout: TIMEOUTS.BACKEND_VALIDATION });
     cy.chooseMuiSelect('Task Group', 'any');
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.contains('1 Tasks Found', { timeout: TIMEOUTS.BACKEND_VALIDATION });
     tableRows().should('have.length', 1).and('contain', 'any');
 
@@ -531,7 +531,7 @@ describe('Clients / Individuals', () => {
     searchIndividuals('Last Name', person.lastName);
     cy.contains(/(?<!\d)0 Individuals Found/);
     cy.toggleMuiCheckbox('isDeleted', true);
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.contains('1 Individuals Found', { timeout: TIMEOUTS.BACKEND_VALIDATION });
     cy.get(':is([title="Undo Delete"],[aria-label="Undo Delete"])').should('exist');
   });
@@ -618,7 +618,7 @@ describe('Clients / Individuals', () => {
       cy.contains('button', /^Filter$/).click();
     });
     cy.get('[role="dialog"]').should('not.exist');
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
 
     cy.contains('2 Individuals Found', { timeout: TIMEOUTS.BACKEND_VALIDATION });
     cy.contains('tr', `${filterPrefix}b`);

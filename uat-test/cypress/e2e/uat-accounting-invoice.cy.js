@@ -56,7 +56,7 @@ describe('UAT Accounting - Customer invoices', () => {
     cy.login();
     cy.visit('/front/insuree/families');
     cy.enterMuiInput('Head Ins. No.', head.chfId);
-    cy.contains('button', 'Search').click({ force: true });
+    cy.clickSearch();
     cy.openRowByValue(head.chfId);
 
     cy.contains('button', 'Add policy').click({ force: true });
@@ -80,7 +80,7 @@ describe('UAT Accounting - Customer invoices', () => {
       cy.visit('/front/invoices');
       cy.waitForSearcherLoaded();
       cy.enterMuiInput('Code', code);
-      cy.contains('button', 'Search').click({ force: true });
+      cy.clickSearch();
       cy.contains(/^\s*1 Invoices Found/).should('exist');
       cy.contains('tbody tr', code).should('exist').then(($row) => {
         // Status and subject are read-only selects: their label is an input value,

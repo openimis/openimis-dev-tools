@@ -59,7 +59,7 @@ const searchByCode = (kind, code, { history = false } = {}) => {
   cy.contains(KINDS[kind].summary);
   cy.enterMuiInput('Code', code);
   if (history) historyCheckbox().check({ force: true });
-  cy.contains('button', 'Search').click({ force: true });
+  cy.clickSearch();
   cy.waitForSearcherLoaded();
 };
 

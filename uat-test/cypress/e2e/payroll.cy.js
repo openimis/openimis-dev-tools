@@ -222,7 +222,7 @@ describe('Payroll workflows', () => {
     cy.contains('Payrolls Found');
     cy.enterMuiInput('Name', payroll.name);
     cy.aliasGraphqlQuery('payroll(', 'pendingPayrollRefresh');
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.awaitSearcherRefresh('pendingPayrollRefresh');
     cy.assertPayrollRowVisible({ name: payroll.name });
 

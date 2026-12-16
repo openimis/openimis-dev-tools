@@ -10,7 +10,7 @@ const resultCount = (regex) => searcherTitle(regex).invoke('text').then((t) => N
 // Clicks Search and waits for the searcher's query to come back.
 const search = (queryFragment) => {
   cy.aliasGraphqlQuery(queryFragment, 'searchQuery');
-  cy.contains('button', 'Search').click({ force: true });
+  cy.clickSearch();
   cy.wait('@searchQuery');
   cy.waitForSearcherLoaded();
 };

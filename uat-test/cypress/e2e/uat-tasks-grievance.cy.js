@@ -74,7 +74,7 @@ function seedProgramWithBeneficiaries(code, name) {
   cy.enterMuiInput('Entity', fileName);
   cy.wait(FILTER_DEBOUNCE_MS); // eslint-disable-line cypress/no-unnecessary-waiting
   cy.aliasGraphqlQuery('task(', 'seedTaskSearch');
-  cy.contains('button', 'Search').click();
+  cy.clickSearch();
   cy.awaitSearcherRefresh('seedTaskSearch');
   cy.contains('table tbody tr', fileName, { timeout: TIMEOUTS.BACKEND_VALIDATION })
     .find('button:is([title="View details"],[aria-label="View details"])')
@@ -123,7 +123,7 @@ function searchTickets(fill) {
   fill();
   cy.wait(FILTER_DEBOUNCE_MS); // eslint-disable-line cypress/no-unnecessary-waiting
   cy.aliasGraphqlQuery('tickets(', 'ticketSearch');
-  cy.contains('button', 'Search').click();
+  cy.clickSearch();
   cy.awaitSearcherRefresh('ticketSearch');
   cy.waitForSearcherLoaded();
 }

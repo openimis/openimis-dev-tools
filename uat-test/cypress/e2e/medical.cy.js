@@ -43,7 +43,7 @@ const goToExistingItemForm = (data) => {
   goToItemList();
 
   cy.enterMuiInput('Code', data.code, 'input');
-  cy.contains('button', 'Search').click({ force: true });
+  cy.clickSearch();
   cy.openRowByValue(data.code);
 };
 
@@ -79,7 +79,7 @@ const verifyItemRemoved = (data) => {
   goToItemList();
 
   cy.enterMuiInput('Code', data.code, 'input');
-  cy.contains('button', 'Search').click({ force: true });
+  cy.clickSearch();
   cy.waitForSearcherLoaded();
   cy.get('tbody').should('not.contain.text', data.code);
 };
@@ -88,7 +88,7 @@ const deleteItem = (data, { failIfMissing = true } = {}) => {
   goToItemList();
 
   cy.enterMuiInput('Code', data.code, 'input');
-  cy.contains('button', 'Search').click({ force: true });
+  cy.clickSearch();
   cy.waitForSearcherLoaded();
 
   const remove = () => {
@@ -120,7 +120,7 @@ const goToExistingServiceForm = (data) => {
   goToServiceList();
 
   cy.enterMuiInput('Code', data.code, 'input');
-  cy.contains('button', 'Search').click({ force: true });
+  cy.clickSearch();
   cy.openRowByValue(data.code);
 };
 
@@ -158,7 +158,7 @@ const verifyServiceRemoved = (data) => {
   goToServiceList();
 
   cy.enterMuiInput('Code', data.code, 'input');
-  cy.contains('button', 'Search').click({ force: true });
+  cy.clickSearch();
   cy.waitForSearcherLoaded();
   cy.get('tbody').should('not.contain.text', data.code);
 };
@@ -167,7 +167,7 @@ const deleteService = (data, { failIfMissing = true } = {}) => {
   goToServiceList();
 
   cy.enterMuiInput('Code', data.code, 'input');
-  cy.contains('button', 'Search').click({ force: true });
+  cy.clickSearch();
   cy.waitForSearcherLoaded();
 
   const remove = () => {

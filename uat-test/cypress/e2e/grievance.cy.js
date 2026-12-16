@@ -288,7 +288,7 @@ describe('Grievance module workflows', () => {
 
       cy.enterMuiInput('Title', searchTitle);
       cy.wait(900); // wait for 800ms filter debounce before triggering search
-      cy.contains('button', 'Search').click();
+      cy.clickSearch();
       cy.waitForSearcherLoaded();
 
       cy.contains('td', searchTitle).should('exist');
@@ -298,7 +298,7 @@ describe('Grievance module workflows', () => {
     it('Filters grievances by category', function () {
       cy.chooseMuiAutocomplete('Category', 'Category A');
       cy.wait(900); // wait for 800ms filter debounce before triggering search
-      cy.contains('button', 'Search').click();
+      cy.clickSearch();
       cy.waitForSearcherLoaded();
 
       // The DropDownCategoryPicker passes an object to the filter; the backend receives
@@ -311,7 +311,7 @@ describe('Grievance module workflows', () => {
     it('Filters grievances by priority', function () {
       cy.chooseMuiSelect('Priority', 'Critical');
       cy.wait(900); // wait for 800ms filter debounce before triggering search
-      cy.contains('button', 'Search').click();
+      cy.clickSearch();
       cy.waitForSearcherLoaded();
 
       // Verify the Critical test row appears and the non-Critical test rows are excluded.
@@ -325,7 +325,7 @@ describe('Grievance module workflows', () => {
 
       cy.enterMuiInput('Code', testCode);
       cy.wait(900); // wait for 800ms filter debounce before triggering search
-      cy.contains('button', 'Search').click();
+      cy.clickSearch();
       cy.waitForSearcherLoaded();
 
       cy.contains('td', testCode).should('exist');
@@ -336,7 +336,7 @@ describe('Grievance module workflows', () => {
       cy.getGrievanceCount().as('initialCount');
 
       cy.contains('label', 'Show History').click();
-      cy.contains('button', 'Search').click();
+      cy.clickSearch();
       cy.waitForSearcherLoaded();
 
       cy.get('@initialCount').then((initialCount) => {
@@ -358,7 +358,7 @@ describe('Grievance module workflows', () => {
         .find('input')
         .should('have.value', '');
 
-      cy.contains('button', 'Search').click();
+      cy.clickSearch();
       cy.waitForSearcherLoaded();
       cy.get('table tbody tr').should('have.length.at.least', 3);
     });
@@ -444,7 +444,7 @@ describe('Grievance module workflows', () => {
       cy.visit('/front/ticket/tickets');
       cy.waitForSearcherLoaded();
       cy.enterMuiInput('Code', grievanceCode);
-      cy.contains('button', 'Search').click();
+      cy.clickSearch();
       cy.waitForSearcherLoaded();
 
       cy.contains('td', grievanceCode)
@@ -461,7 +461,7 @@ describe('Grievance module workflows', () => {
       cy.visit('/front/ticket/tickets');
       cy.waitForSearcherLoaded();
       cy.enterMuiInput('Code', grievanceCode);
-      cy.contains('button', 'Search').click();
+      cy.clickSearch();
       cy.waitForSearcherLoaded();
 
       cy.contains('td', grievanceCode)

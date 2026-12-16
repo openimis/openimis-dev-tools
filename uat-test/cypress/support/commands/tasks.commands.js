@@ -97,7 +97,7 @@ export function registerTaskCommands() {
       cy.contains('Tasks Found', { timeout: TIMEOUTS.SERVER_RESULT });
       cy.enterMuiInput('Entity', filterText);
       cy.aliasGraphqlQuery('task(', `taskSearch_${attempt}`);
-      cy.contains('button', 'Search').click();
+      cy.clickSearch();
       cy.awaitSearcherRefresh(`taskSearch_${attempt}`, 'Tasks Found');
       cy.get('body').then(($body) => {
         const $rows = $body.find('table tbody tr');

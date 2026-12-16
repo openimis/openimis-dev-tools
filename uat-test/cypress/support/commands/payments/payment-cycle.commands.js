@@ -121,7 +121,7 @@ export function registerPaymentCycleCommands() {
     }
 
     cy.aliasGraphqlQuery('paymentCycle(', 'paymentCycleSearch');
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.awaitSearcherRefresh('paymentCycleSearch', 'Payment Cycles Found');
   });
 

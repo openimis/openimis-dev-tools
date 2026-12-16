@@ -87,7 +87,7 @@ const searchPayer = (name, { history = false } = {}) => {
   cy.waitForSearcherLoaded();
   cy.enterMuiInput('Name', name);
   if (history) cy.contains('label', 'Show Historical Values').click();
-  cy.contains('button', 'Search').click({ force: true });
+  cy.clickSearch();
   cy.waitForSearcherLoaded();
 };
 
@@ -182,25 +182,25 @@ describe('UAT Accounting - Payments', () => {
     searcherTitle(/\d+ payment\(s\) found/).should('exist');
 
     typeIn('Receipt No', kept);
-    cy.contains('button', 'Search').click({ force: true });
+    cy.clickSearch();
     searcherTitle(/^\s*1 payment\(s\) found/).should('exist');
     cy.get('tbody tr').should('have.length', 1).first().should('contain', kept);
 
     cy.contains('label', 'Receipt No').siblings('.MuiInputBase-root').find('input').clear({ force: true });
     pickToday('Received date from');
     pickToday('Received date to');
-    cy.contains('button', 'Search').click({ force: true });
+    cy.clickSearch();
     cy.waitForSearcherLoaded();
     cy.contains('tbody tr', kept).should('exist');
     cy.contains('tbody tr', removed).should('not.exist');
     // Narrowed to this run's payments: those of earlier runs the same day share the
     // received date and can push the deleted one off the first page.
     typeIn('Receipt No', `UATP${runId}`);
-    cy.contains('button', 'Search').click({ force: true });
+    cy.clickSearch();
     cy.waitForSearcherLoaded();
     resultCount(/payment\(s\) found/).then((current) => {
       cy.contains('label', 'Show historical values').click();
-      cy.contains('button', 'Search').click({ force: true });
+      cy.clickSearch();
       cy.contains('tbody tr', removed, { timeout: TIMEOUTS.SERVER_RESULT }).should('exist');
       resultCount(/payment\(s\) found/).should('be.gte', current + 1);
     });
@@ -212,17 +212,17 @@ describe('UAT Accounting - Payments', () => {
     cy.visit('/front/payment/payments');
     cy.waitForSearcherLoaded();
     typeIn('Receipt No', receipt);
-    cy.contains('button', 'Search').click({ force: true });
+    cy.clickSearch();
     rowAction(receipt, 'Delete payment');
     dialog().should('contain', 'Delete payment').and('contain', 'Are you sure you want to delete this payment?');
     dialog().contains('button', 'Yes').click();
     cy.waitForJournalProgress();
     cy.assertJournalNoFail();
-    cy.contains('button', 'Search').click({ force: true });
+    cy.clickSearch();
     cy.waitForSearcherLoaded();
     cy.contains('tbody tr', receipt).should('not.exist');
     cy.contains('label', 'Show historical values').click();
-    cy.contains('button', 'Search').click({ force: true });
+    cy.clickSearch();
     cy.contains('tbody tr', receipt).should('exist');
   });
 });

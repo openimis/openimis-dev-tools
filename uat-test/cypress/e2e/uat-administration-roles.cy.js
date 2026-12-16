@@ -65,7 +65,7 @@ function filterRoles(name) {
   cy.visit(ROLES_URL);
   cy.contains(/\d+ Roles Found/, { timeout: TIMEOUT });
   typeField('Role Name', name);
-  cy.contains('button', 'Search').click({ force: true });
+  cy.clickSearch();
   cy.waitForSearcherLoaded();
 }
 
@@ -173,7 +173,7 @@ describe('Administration / Roles Management', () => {
     cy.contains('table tbody tr', roleName).should('not.exist');
 
     cy.contains('label', 'Show Historical').click();
-    cy.contains('button', 'Search').click({ force: true });
+    cy.clickSearch();
     cy.waitForSearcherLoaded();
     cy.contains('table thead th', 'Valid to');
     // The deleted version carries a "Valid to" date.

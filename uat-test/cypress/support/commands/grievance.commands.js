@@ -142,7 +142,7 @@ export function registerGrievanceCommands() {
 
     // Search for grievance by code
     cy.enterMuiInput('Code', grievanceCode);
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.waitForSearcherLoaded();
 
     // Open grievance for edit
@@ -263,7 +263,7 @@ export function registerGrievanceCommands() {
     cy.waitForSearcherLoaded();
 
     cy.enterMuiInput('Title', title);
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.waitForSearcherLoaded();
 
     cy.contains('td', title).should('exist');
@@ -279,7 +279,7 @@ export function registerGrievanceCommands() {
     cy.waitForSearcherLoaded();
 
     cy.enterMuiInput('Title', title);
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.waitForSearcherLoaded();
 
     return cy.contains('td', title)
@@ -295,7 +295,7 @@ export function registerGrievanceCommands() {
     cy.waitForSearcherLoaded();
 
     cy.enterMuiInput('Code', grievanceCode);
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.waitForSearcherLoaded();
 
     cy.contains('td', grievanceCode)

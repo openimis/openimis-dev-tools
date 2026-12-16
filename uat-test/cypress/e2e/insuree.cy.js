@@ -63,7 +63,7 @@ const goToExistingInsureeForm = (insuree) => {
 
   cy.enterMuiInput('Insurance No.', insuree.chfId, 'input');
   cy.scrollTo('right', { ensureScrollable: false });
-  cy.contains('button', 'Search').click();
+  cy.clickSearch();
   cy.openRowByValue(insuree.chfId);
 };
 
@@ -144,7 +144,7 @@ const deleteInsuree = (insuree, { failIfMissing = true } = {}) => deleteThroughL
   openList: goToInsureeList,
   search: () => {
     cy.enterMuiInput('Insurance No.', insuree.chfId, 'input');
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
   },
   rowText: insuree.chfId,
   confirm: 'Ok',
@@ -158,7 +158,7 @@ const goToExistingFamilyForm = (head) => {
 
   cy.enterMuiInput('Head Ins. No.', head.chfId, 'input');
   cy.scrollTo('right', { ensureScrollable: false });
-  cy.contains('button', 'Search').click({ force: true });
+  cy.clickSearch();
 
   cy.openRowByValue(head.chfId);
 };
@@ -222,7 +222,7 @@ const deleteFamily = (head, { failIfMissing = true } = {}) => deleteThroughList(
   openList: goToFamilyList,
   search: () => {
     cy.enterMuiInput('Head Ins. No.', head.chfId, 'input');
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
   },
   rowText: head.chfId,
   confirm: 'Delete family and members',

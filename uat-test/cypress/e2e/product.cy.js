@@ -52,7 +52,7 @@ const goToExistingProductForm = (product) => {
   goToProductList();
 
   cy.enterMuiInput('Code', product.code, 'input');
-  cy.contains('button', 'Search').click({ force: true });
+  cy.clickSearch();
   cy.openRowByValue(product.code);
 };
 
@@ -174,7 +174,7 @@ const verifyProductDetails = (product, updatedData = null) => {
 // "1 Products", the unfiltered list has more) before reading the rows once.
 const searchProductByCode = (code) => {
   cy.enterMuiInput('Code', code, 'input');
-  cy.contains('button', 'Search').click({ force: true });
+  cy.clickSearch();
   cy.contains('.paperHeaderTitle, [class*="-paperHeaderTitle-"], .tableTitle h6, [class*="-tableTitle-"] h6', /^\s*[01] Products\s*$/, { timeout: TIMEOUTS.BACKEND_VALIDATION });
 };
 

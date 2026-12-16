@@ -321,7 +321,7 @@ const filter = ({ status, review, feedback, code, chfId } = {}) => {
   if (chfId !== undefined) cy.enterMuiInput('Insuree No.', chfId);
 };
 
-const searchNow = () => cy.contains('button', 'Search').click({ force: true });
+const searchNow = () => cy.clickSearch();
 
 // Toggles one of the Reviews quick filters (Random, Claimed Amount Above, ... Avg.);
 // like the other filters, it applies on the next search.

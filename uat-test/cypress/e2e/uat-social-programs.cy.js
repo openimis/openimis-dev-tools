@@ -93,7 +93,7 @@ function visitPrograms() {
 function searchPrograms() {
   cy.aliasGraphqlQuery('benefitPlan(', 'programSearch');
   cy.wait(FILTER_DEBOUNCE_MS); // eslint-disable-line cypress/no-unnecessary-waiting
-  cy.contains('button', 'Search').click();
+  cy.clickSearch();
   cy.awaitSearcherRefresh('programSearch');
   cy.waitForSearcherLoaded();
 }
@@ -120,7 +120,7 @@ function approveTask(entity) {
   cy.enterMuiInput('Entity', entity);
   cy.aliasGraphqlQuery('task(', 'approveTaskSearch');
   cy.wait(FILTER_DEBOUNCE_MS); // eslint-disable-line cypress/no-unnecessary-waiting
-  cy.contains('button', 'Search').click();
+  cy.clickSearch();
   cy.awaitSearcherRefresh('approveTaskSearch');
   cy.contains('table tbody tr', entity, { timeout: TIMEOUTS.BACKEND_VALIDATION })
     .find('button:is([title="View details"],[aria-label="View details"])')
@@ -233,7 +233,7 @@ function openImportTask(fileName) {
   cy.enterMuiInput('Entity', fileName);
   cy.aliasGraphqlQuery('task(', 'importTaskSearch');
   cy.wait(FILTER_DEBOUNCE_MS); // eslint-disable-line cypress/no-unnecessary-waiting
-  cy.contains('button', 'Search').click();
+  cy.clickSearch();
   cy.awaitSearcherRefresh('importTaskSearch');
   cy.contains('table tbody tr', fileName, { timeout: TIMEOUTS.BACKEND_VALIDATION })
     .find('button:is([title="View details"],[aria-label="View details"])')
@@ -260,7 +260,7 @@ function assertImportTaskStatus(fileName, status, attempt = 1) {
   cy.enterMuiInput('Entity', fileName);
   cy.aliasGraphqlQuery('task(', 'importTaskStatus');
   cy.wait(FILTER_DEBOUNCE_MS); // eslint-disable-line cypress/no-unnecessary-waiting
-  cy.contains('button', 'Search').click();
+  cy.clickSearch();
   cy.awaitSearcherRefresh('importTaskStatus');
   cy.contains('table tbody tr', fileName).then(($row) => {
     if ($row.text().includes(status) || attempt >= 6) {
@@ -281,7 +281,7 @@ function assertImportTaskSummary(fileName, cells) {
   cy.enterMuiInput('Entity', fileName);
   cy.aliasGraphqlQuery('task(', 'importTaskSummary');
   cy.wait(FILTER_DEBOUNCE_MS); // eslint-disable-line cypress/no-unnecessary-waiting
-  cy.contains('button', 'Search').click();
+  cy.clickSearch();
   cy.awaitSearcherRefresh('importTaskSummary');
   return cy.contains('table tbody tr', fileName, { timeout: TIMEOUTS.BACKEND_VALIDATION }).should(($row) => {
     cells.forEach((cell) => expect($row.text(), 'task summary').to.contain(cell));
@@ -295,7 +295,7 @@ function listBeneficiaries(lastName) {
   if (lastName) cy.enterMuiInput('Last name', lastName);
   cy.aliasGraphqlQuery('beneficiary(', 'beneficiarySearch');
   cy.wait(FILTER_DEBOUNCE_MS); // eslint-disable-line cypress/no-unnecessary-waiting
-  cy.contains('button', 'Search').click();
+  cy.clickSearch();
   cy.awaitSearcherRefresh('beneficiarySearch');
   cy.waitForSearcherLoaded();
 }
@@ -516,7 +516,7 @@ describe('Program edit with approval', () => {
     cy.enterMuiInput('Entity', `Benefit Plan ${code}`);
     cy.aliasGraphqlQuery('task(', 'editTaskStatus');
     cy.wait(FILTER_DEBOUNCE_MS); // eslint-disable-line cypress/no-unnecessary-waiting
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.awaitSearcherRefresh('editTaskStatus');
     cy.contains('table tbody tr', `Benefit Plan ${code}`).should('contain', 'COMPLETED');
 
@@ -719,7 +719,7 @@ describe('Beneficiary upload and validation', () => {
       cy.enterMuiInput('Last name', lastName('Alpha'));
       cy.aliasGraphqlQuery('beneficiary(', 'beneficiaryFilter');
       cy.wait(FILTER_DEBOUNCE_MS); // eslint-disable-line cypress/no-unnecessary-waiting
-      cy.contains('button', 'Search').click();
+      cy.clickSearch();
       cy.awaitSearcherRefresh('beneficiaryFilter');
       resultsCount('Beneficiaries').should('be.lessThan', total);
       checkColumn('Last name', (values) => expect(values).to.deep.equal([lastName('Alpha')]));
@@ -728,7 +728,7 @@ describe('Beneficiary upload and validation', () => {
     cy.enterMuiInput('Last name', runId);
     cy.aliasGraphqlQuery('beneficiary(', 'beneficiaryRun');
     cy.wait(FILTER_DEBOUNCE_MS); // eslint-disable-line cypress/no-unnecessary-waiting
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.awaitSearcherRefresh('beneficiaryRun');
 
     const sortBy = (header, alias) => {
@@ -770,7 +770,7 @@ describe('Beneficiary upload and validation', () => {
     cy.enterMuiInput('Last name', lastName('Alpha'));
     cy.aliasGraphqlQuery('beneficiary(', 'beneficiaryExportFilter');
     cy.wait(FILTER_DEBOUNCE_MS); // eslint-disable-line cypress/no-unnecessary-waiting
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.awaitSearcherRefresh('beneficiaryExportFilter');
     exportBeneficiaries().then((rows) => {
       expect(rows, 'filtered export').to.have.length(1);

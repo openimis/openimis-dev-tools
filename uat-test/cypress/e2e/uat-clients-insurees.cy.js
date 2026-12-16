@@ -86,7 +86,7 @@ const tableRows = () => cy.get('table tbody tr');
 const openFamilyByHead = (head) => {
   cy.visit('/front/insuree/families');
   cy.enterMuiInput('Head Ins. No.', head.chfId);
-  cy.contains('button', 'Search').click({ force: true });
+  cy.clickSearch();
   cy.openRowByValue(head.chfId);
   cy.contains(/Family\/Group/);
 };
@@ -95,7 +95,7 @@ const searchInsuree = (label, value) => {
   cy.visit('/front/insuree/insurees');
   cy.contains(/\d+ Insurees Found/, { timeout: TIMEOUTS.BACKEND_VALIDATION });
   cy.enterMuiInput(label, value);
-  cy.contains('button', 'Search').click({ force: true });
+  cy.clickSearch();
 };
 
 const confirmDialog = (titleText, buttonText = /^ok$/i) => {
@@ -263,7 +263,7 @@ describe('Clients / Insurees', () => {
     cy.contains('th', 'Valid To').should('not.exist');
 
     cy.toggleMuiCheckbox('Show historical values', true);
-    cy.contains('button', 'Search').click({ force: true });
+    cy.clickSearch();
     cy.contains('th', 'Valid From', { timeout: TIMEOUTS.BACKEND_VALIDATION });
     cy.contains('th', 'Valid To');
   });
@@ -284,7 +284,7 @@ describe('Clients / Insurees', () => {
     searchInsuree('Insurance No.', member.chfId);
     cy.contains('0 Insurees Found', { timeout: TIMEOUTS.BACKEND_VALIDATION });
     cy.toggleMuiCheckbox('Show historical values', true);
-    cy.contains('button', 'Search').click({ force: true });
+    cy.clickSearch();
     cy.contains('tr', member.chfId, { timeout: TIMEOUTS.BACKEND_VALIDATION });
   });
 

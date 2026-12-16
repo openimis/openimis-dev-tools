@@ -119,7 +119,7 @@ describe('Clients / Programs of individuals and groups', () => {
     cy.contains(`${beneficiaries.length} Beneficiaries`, { timeout: TIMEOUTS.BACKEND_VALIDATION });
 
     cy.enterMuiInput('First name', beneficiaries[1].firstName);
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.contains('1 Beneficiaries', { timeout: TIMEOUTS.BACKEND_VALIDATION });
     tableRows().should('have.length', 1).and('contain', beneficiaries[1].firstName);
     cy.contains('button', /Reset/).click();
@@ -142,7 +142,7 @@ describe('Clients / Programs of individuals and groups', () => {
     });
     cy.get('[role="dialog"]').should('not.exist');
     // The dialog's Filter stages the criteria; Search runs the query (as in OCM-1141).
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.contains('2 Beneficiaries', { timeout: TIMEOUTS.BACKEND_VALIDATION });
     cy.contains('tr', beneficiaries[0].firstName).should('not.exist');
 
@@ -159,7 +159,7 @@ describe('Clients / Programs of individuals and groups', () => {
     // The program header above also has a "Code" field: type in the searcher's filter pane.
     cy.contains('.paperHeaderTitle, [class*="-paperHeaderTitle-"]', 'Search Criteria').parents('.MuiPaper-root').first()
       .within(() => cy.enterMuiInput('Code', groupCodes[1]));
-    cy.contains('button', 'Search').click();
+    cy.clickSearch();
     cy.contains('1 Group Beneficiaries', { timeout: TIMEOUTS.BACKEND_VALIDATION });
     tableRows().should('have.length', 1).and('contain', groupCodes[1]);
   });
