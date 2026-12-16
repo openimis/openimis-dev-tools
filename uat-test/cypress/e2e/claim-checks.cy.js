@@ -25,14 +25,12 @@ const submitFromList = (code) => {
   cy.visit('/front/claim/healthFacilities');
   cy.waitForSearcherLoaded();
   cy.enterMuiInput('Claim No.', code, 'input');
-  cy.contains('button', 'Search').click({ force: true });
   // Select the row once the filtered result is in, then check the selection held
   // (a refresh clears it and the menu would offer no "Submit Selected").
-  cy.waitForSearcherLoaded();
+  cy.searchUntil(($rows) => $rows.length === 1);
   cy.get('tbody tr').should('have.length', 1).and('contain.text', code).click();
   cy.get('tbody tr').should('have.class', 'Mui-selected');
-  cy.get('button.MuiIconButton-root').filter(':has(.material-symbols-outlined:contains("more_horiz"))').first().click();
-  cy.contains('[role="menuitem"]', 'Submit Selected').should('be.visible').click();
+  cy.clickSearcherAction('Submit Selected');
   cy.waitForJournalProgress();
 };
 
