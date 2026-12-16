@@ -1,3 +1,4 @@
+import { SELECT_TRIGGER } from '../support/helpers/mui';
 import { baseline } from '../support/baseline';
 
 // UAT: Benefit Plan / Products.
@@ -88,9 +89,22 @@ const openProduct = (code) => {
 
 const openTab = (label) => cy.contains('button, [role="tab"]', label, { matchCase: false }).click();
 
+// The Code is checked against the server once typing stops. An fe-core whose
+// ValidatedTextInput debounces onChange itself (not only the check) then writes the code
+// into the form values as they were when it was typed, dropping a Name typed meanwhile:
+// wait for the check before typing on.
 const fillHeader = (product) => {
+  cy.intercept('POST', '/api/graphql', (req) => {
+    if (/validateProductCode/.test(req.body?.query ?? '')) req.alias = 'productCodeCheck';
+  });
   cy.enterMuiInput('Code', product.code);
+  cy.wait('@productCodeCheck');
   cy.enterMuiInput('Name', product.name);
+  // Required on some assemblies, with no default.
+  cy.contains('label', /^Max members/).then(($label) => {
+    const $input = $label.parent().find('input');
+    if (/\*/.test($label.text()) && !$input.val()) cy.enterMuiInput('Max members', '10');
+  });
   if (product.region) {
     cy.chooseMuiSelect('Region', product.region);
     cy.chooseMuiSelect('District', product.district);
@@ -111,7 +125,9 @@ const openNewProduct = () => {
 // Adds items or services through the tab's dialog ("Add items" / "Add services").
 const addToGrid = (kind, codes) => {
   openTab(kind === 'items' ? 'Medical Items' : 'Medical Services');
-  cy.contains('button', kind === 'items' ? 'Add Items' : 'Add Services', { matchCase: false }).click();
+  // An assembly whose language pack blanks the label shows the key (ItemsOrServicesGrid.addServicesButton).
+  const add = kind === 'items' ? 'Add Items' : 'Add Services';
+  cy.contains('button', new RegExp(`^(?:${add}|ItemsOrServicesGrid\\.add${kind}Button)$`, 'i')).click();
   codes.forEach((code) => {
     // The dialog's picker shows no placeholder: take its (only) input.
     cy.get('[role="dialog"] input').first().clear().type(code);
@@ -125,7 +141,7 @@ const addToGrid = (kind, codes) => {
   codes.forEach((code) => gridRow(code).should('exist'));
 };
 
-const gridRow = (code) => cy.get('.MuiDataGrid-row').filter((_, row) => [...row.querySelectorAll('[role="gridcell"]')].some((c) => c.innerText.trim() === code));
+const gridRow = (code) => cy.get('.MuiDataGrid-row').filter((_, row) => [...row.querySelectorAll('[role="gridcell"], [role="cell"]')].some((c) => c.innerText.trim() === code));
 
 const limitCells = (code) => ['limitationType', 'limitationTypeR', 'limitationTypeE']
   .map((field) => `[data-field="${field}"]`).join(',');
@@ -138,11 +154,11 @@ const setCoInsurance = (code) => {
     const row = () => cy.get(`.MuiDataGrid-row[data-id="${id}"]`);
     row().find('button:is([aria-label="edit"],[title="edit"])').click({ force: true });
     ['limitationType', 'limitationTypeR', 'limitationTypeE'].forEach((field) => {
-      row().find(`[data-field="${field}"] [role="combobox"]`).click({ force: true });
+      row().find(`[data-field="${field}"]`).find(SELECT_TRIGGER).first().click({ force: true });
       cy.contains('[role="listbox"] li', 'Co-insurance').click({ force: true });
     });
     // The actions column comes first: scroll back to it so the grid renders it again.
-    row().closest('.MuiDataGrid-virtualScroller').scrollTo('left', { ensureScrollable: false });
+    row().closest('.MuiDataGrid-virtualScroller, .MuiDataGrid-window').scrollTo('left', { ensureScrollable: false });
     row().find('button:is([aria-label="save"],[title="save"])').click({ force: true });
     row().find(limitCells(code)).each(($cell) => expect($cell.text().trim()).to.eq('Co-insurance'));
   });
@@ -404,7 +420,8 @@ describe('UAT Benefit plan - Products', () => {
     ['Cycle 1', 'Cycle 2', 'Cycle 3', 'Cycle 4'].forEach((c) => cy.contains(c));
     const cycle = (n) => cy.contains('p', `Cycle ${n}`).parent();
     const setCycle = (n, day, month) => {
-      cycle(n).contains('label', 'Day').siblings('.MuiInputBase-root').find('input').clear().type(String(day));
+      // "Date" in some language packs.
+      cycle(n).contains('label', /^(?:Day|Date)\b/).siblings('.MuiInputBase-root').find('input').clear().type(String(day));
       cycle(n).contains('label', 'Month').siblings('.MuiInputBase-root').find('input').clear().type(String(month));
     };
     setCycle(1, 1, 1);
