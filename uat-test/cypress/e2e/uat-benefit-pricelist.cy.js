@@ -1,4 +1,5 @@
 import { baseline } from '../support/baseline';
+import { actionControls } from '../support/helpers/mui';
 
 // UAT: Benefit Plan / Medical items and services price lists.
 // Per kind, the tests share one price list and run in order:
@@ -56,16 +57,44 @@ const listRows = (name) => cy.get('tbody tr').filter((_, tr) => tr.innerText.inc
 const openPricelist = (kind, name) => {
   searchPricelists(kind, name);
   listRows(name).should('have.length', 1).first().dblclick({ force: true });
-  cy.location('pathname').should('match', new RegExp(`/front/medical/pricelists/${kind.path}/[0-9a-f-]{36}$`));
+  // The page is addressed by uuid, or by the GraphQL (base64) id on older modules.
+  cy.location('pathname').should('match', new RegExp(`/front/medical/pricelists/${kind.path}/(?:[0-9a-f-]{36}|[A-Za-z0-9+/=]{16,})$`));
   cy.contains(`Pricelist (${name})`).should('be.visible');
 };
 
 // Details table: filter by code, then take the row whose Code cell is exactly the code.
+// A details table without a Code filter (fe-medical_pricelist 1.6) is paged instead: walk
+// it from the first page to the page that holds the code.
+const codeRows = ($rows, code) => $rows.filter((_, tr) => tr.cells[1]?.innerText.trim() === code);
+const isCodeFilter = (_, label) => /^Code$/.test(label.textContent.trim());
+const PAGER = '.MuiTablePagination-actions';
+const walkPages = (code, n = 0) => cy.get('tbody tr').then(($rows) => {
+  if (codeRows($rows, code).length) return;
+  const $next = Cypress.$(`${PAGER} button[aria-label="Next page"]`);
+  expect($next.length && !$next.is(':disabled'), `detail row ${code} on a page`).to.be.ok;
+  const caption = Cypress.$('.MuiTablePagination-caption, .MuiTablePagination-displayedRows').text();
+  cy.wrap($next).click();
+  cy.get('.MuiTablePagination-caption, .MuiTablePagination-displayedRows').should('not.have.text', caption);
+  walkPages(code, n + 1);
+});
+const rewindPages = () => cy.get('body').then(($body) => {
+  const $prev = $body.find(`${PAGER} button[aria-label="Previous page"]`);
+  if (!$prev.length || $prev.is(':disabled')) return;
+  cy.wrap($prev).click();
+  rewindPages();
+});
 const detailRow = (code) => {
-  cy.contains('label', /^Code$/).last().siblings('.MuiInputBase-root').find('input').clear().type(code);
+  cy.get('body').then(($body) => {
+    if ($body.find('label').filter(isCodeFilter).length) {
+      cy.get('label').filter(isCodeFilter).last().siblings('.MuiInputBase-root').find('input').clear().type(code);
+    } else {
+      rewindPages();
+      walkPages(code);
+    }
+  });
   return cy.get('tbody tr').should(($rows) => {
-    expect($rows.filter((_, tr) => tr.cells[1]?.innerText.trim() === code).length, `detail row ${code}`).to.eq(1);
-  }).then(($rows) => cy.wrap($rows.filter((_, tr) => tr.cells[1].innerText.trim() === code).first()));
+    expect(codeRows($rows, code).length, `detail row ${code}`).to.eq(1);
+  }).then(($rows) => cy.wrap(codeRows($rows, code).first()));
 };
 
 // Exact value, not a substring: a name merged with the old one still contains the new one.
@@ -159,7 +188,9 @@ KINDS.forEach((kind) => {
       detailRow(first).then(($row) => {
         const basePrice = amount($row[0].cells[4].innerText);
         const newPrice = basePrice + 1;
-        cy.wrap($row).contains('button', 'Edit').click();
+        // A labelled button, or an icon button titled "Edit" (MUI v4).
+        cy.wrap($row).should(($r) => expect(actionControls($r, 'Edit'), 'Edit action').to.have.length(1))
+          .then(($r) => cy.wrap(actionControls($r, 'Edit')[0]).click());
         cy.get('[role="dialog"]').should('contain.text', 'Override Price')
           .and('contain.text', 'You can override the price of this element for this pricelist');
         cy.get('[role="dialog"]').contains('label', 'Price').siblings('.MuiInputBase-root').find('input')
@@ -204,7 +235,9 @@ KINDS.forEach((kind) => {
 
     it(`deletes a medical ${kind.label} price list (OCM-${kind.ocm.remove})`, () => {
       searchPricelists(kind, newName);
-      listRows(newName).should('have.length', 1).first().contains('button', 'Delete').click();
+      listRows(newName).should('have.length', 1).first()
+        .should(($r) => expect(actionControls($r, 'Delete'), 'Delete action').to.have.length(1))
+        .then(($r) => cy.wrap(actionControls($r, 'Delete')[0]).click());
       cy.get('[role="dialog"]').should('contain.text', 'Delete pricelist')
         .and('contain.text', `Are you sure you want to delete the pricelist ${newName}?`);
       cy.contains('[role="dialog"] button', /^ok$/i).click();
