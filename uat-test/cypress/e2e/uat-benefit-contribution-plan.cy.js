@@ -1,4 +1,5 @@
 import { baseline } from '../support/baseline';
+import { actionControls, isActionControl } from '../support/helpers/mui';
 
 // UAT: Benefit Plan / Contribution plans and contribution plan bundles.
 // The tests share the data they create and run in order:
@@ -55,8 +56,16 @@ const confirmOk = () => cy.contains('[role="dialog"] button', /^ok$/i).click();
 
 // MUI X date picker scoped to a container (the attach dialogs repeat the page's labels).
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+// A legacy (MUI v4) date field has no "Choose date" button: its input opens a modal calendar.
 const pickDateIn = (scope, label, date) => {
-  cy.get(scope).contains('label', label).parent().find('button[aria-label^="Choose date"]').click();
+  const field = () => cy.get(scope).contains('label', label).parent();
+  field().then(($field) => {
+    if ($field.find('button[aria-label^="Choose date"]').length) pickDateInPopper(field, date);
+    else cy.selectDateFromCalendar(label, dmy(date), { field });
+  });
+};
+const pickDateInPopper = (field, date) => {
+  field().find('button[aria-label^="Choose date"]').click();
   const target = `${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
   // While the month slides, the header holds the old and the new label at once: read it
   // only once a single label is left, and after a click wait for the label to change, so a
@@ -99,6 +108,10 @@ const searchBundles = (code, { showDeleted = false, showHistory = false } = {}) 
 
 const rowsWith = (text) => cy.get('tbody tr').filter((_, tr) => tr.innerText.includes(text));
 const rowButton = (row, tooltip) => row.find(`:is([title="${tooltip}"],[aria-label="${tooltip}"])`).find('a, button').first();
+// A row action: a labelled button or link, or an icon button with that tooltip (MUI v4).
+const clickRowAction = (row, label) => row
+  .should(($r) => expect(actionControls($r, label), `"${label}" in the row`).to.have.length.at.least(1))
+  .then(($r) => cy.wrap(actionControls($r, label)[0]).click({ force: true }));
 
 const createPlan = (data) => {
   cy.visit('/front/contributionPlans');
@@ -167,7 +180,7 @@ describe('UAT Benefit plan - Contribution plans and bundles', () => {
 
     it('edits a contribution plan (OCM-238)', () => {
       searchPlans(plan.code);
-      cy.contains('tbody tr', plan.code).contains('a, button', 'Edit').click({ force: true });
+      clickRowAction(cy.contains('tbody tr', plan.code), 'Edit');
       cy.contains('General Information');
       cy.assertMuiInputDisabled('Code', plan.code);
       cy.enterMuiInput('Name', plan.newName);
@@ -182,14 +195,14 @@ describe('UAT Benefit plan - Contribution plans and bundles', () => {
       cy.clickSave('Save changes');
       expectMutationSucceeded(`Create Contribution Plan - ${planToDelete.name}`);
       searchPlans(planToDelete.code);
-      cy.contains('tbody tr', planToDelete.code).contains('button', 'Delete').click({ force: true });
+      clickRowAction(cy.contains('tbody tr', planToDelete.code), 'Delete');
       cy.get('[role="dialog"]')
         .should('contain.text', `Delete Contribution Plan ${planToDelete.name}`)
         .and('contain.text', `Are you sure you want to delete ${planToDelete.name}?`);
       confirmOk();
       expectMutationSucceeded(`Delete Contribution Plan - ${planToDelete.name}`);
       searchPlans(planToDelete.code);
-      rowsWith(planToDelete.code).should('have.length', 0);
+      cy.shouldHaveNoRowWith(planToDelete.code);
     });
 
     it('finds the deleted contribution plan with Show Deleted (OCM-240)', () => {
@@ -197,7 +210,7 @@ describe('UAT Benefit plan - Contribution plans and bundles', () => {
       cy.contains(/1 Contribution Plans? Found/);
       rowsWith(planToDelete.code).should(($rows) => {
         expect($rows, 'deleted plan row').to.have.length(1);
-        const actions = $rows.find('a, button').filter((_, b) => /^(Edit|Delete)$/.test(b.textContent.trim()));
+        const actions = $rows.find('a, button').filter((_, b) => isActionControl(b, 'Edit') || isActionControl(b, 'Delete'));
         expect(actions, 'Edit/Delete actions').to.have.length(0);
       });
     });
@@ -240,7 +253,8 @@ describe('UAT Benefit plan - Contribution plans and bundles', () => {
     it('attaches a contribution plan (OCM-242)', () => {
       openBundle(bundle.code);
       attachedPanel().find(':is(.paperHeaderAction,[class*="-paperHeaderAction-"]) button').click();
-      cy.contains('[role="dialog"]', 'Attach new contribution plan').should('be.visible');
+      // "Create New Contribution Plan" on older modules.
+      cy.contains('[role="dialog"]', /Attach new contribution plan|Create New Contribution Plan/i).should('be.visible');
       cy.contains('[role="dialog"] button', 'Create').should('be.disabled');
       cy.get('[role="dialog"]').contains('label', 'Contribution Plan')
         .siblings('.MuiInputBase-root').find('[role="combobox"], [role="button"]').first().click();

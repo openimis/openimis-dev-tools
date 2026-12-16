@@ -243,12 +243,12 @@ KINDS.forEach((kind) => {
       cy.contains('[role="dialog"] button', /^ok$/i).click();
       expectMutationSucceeded(`Pricelist deleted - ${newName}`);
       searchPricelists(kind, kind.name);
-      listRows(kind.name).should('have.length', 0);
+      cy.shouldHaveNoRowWith(kind.name);
     });
 
     it(`finds all edited and deleted medical ${kind.label} price lists (OCM-${kind.ocm.history})`, () => {
       searchPricelists(kind, kind.name);
-      listRows(kind.name).should('have.length', 0);
+      cy.shouldHaveNoRowWith(kind.name);
       searchPricelists(kind, kind.name, { history: true });
       listRows(kind.name).should('have.length.at.least', 2);
       listRows(newName).should('have.length.at.least', 1);

@@ -37,9 +37,10 @@ export function registerUiCommands() {
   });
 
   Cypress.Commands.add('chooseMuiSelect', (label, value) => {
+    // A Select (combobox / button div) or an Autocomplete input (no role in MUI v4).
     cy.contains('label', label, { matchCase: false })
       .siblings('.MuiInputBase-root')
-      .find('[role="combobox"], [role="button"]')
+      .find('[role="combobox"], [role="button"], input.MuiAutocomplete-input')
       .first()
       .then(($field) => {
         if ($field.is('input')) {
@@ -386,6 +387,15 @@ export function registerUiCommands() {
   // Clicks a row action. Searchers built on fe-core ActionMenu put the actions
   // behind a "..." button (MoreHoriz icon) opening a menu; older ones render
   // the action as a button in the row. Handles both.
+  // Asserts no table row contains the text. Works on an empty table, which renders no
+  // row at all on some lists (a filter on no element fails in Cypress).
+  Cypress.Commands.add('shouldHaveNoRowWith', (text) => {
+    cy.get('body').should(($body) => {
+      const rows = $body.find('tbody tr').filter((_, tr) => tr.innerText.includes(text));
+      expect(rows, `rows with "${text}"`).to.have.length(0);
+    });
+  });
+
   Cypress.Commands.add('clickRowAction', (rowText, actionLabel) => {
     // "..." menu: a Material Symbols span ("more_horiz") or an SVG MoreHoriz icon.
     const moreButton = ($row) => $row.find('button').filter((_, b) => hasIcon(b, 'more_horiz'));
