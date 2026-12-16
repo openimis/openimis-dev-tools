@@ -3,6 +3,8 @@
 // Works on roles created by this spec, named per run; the tests run in order (create,
 // modify, duplicate, delete) and after() deletes what is left through the API.
 
+import { hasIcon, isActionControl } from '../support/helpers/mui';
+
 const runId = Date.now().toString(36).slice(-5).toUpperCase();
 const ROLES_URL = '/front/roles';
 const TIMEOUT = 5000;
@@ -45,13 +47,18 @@ const typeField = (label, value) => {
 };
 
 const fab = (icon) => cy.get('button.MuiFab-root', { timeout: TIMEOUT })
-  .filter((_, b) => b.textContent.trim() === icon);
+  .filter((_, b) => hasIcon(b, icon));
 
 // The two permission lists of the role page: available first, chosen second.
-const availableList = () => cy.get('ul.list', { timeout: TIMEOUT }).eq(0);
-const chosenList = () => cy.get('ul.list', { timeout: TIMEOUT }).eq(1);
+const LIST = 'ul:is(.list,[class*="-list-"])';
+const availableList = () => cy.get(LIST, { timeout: TIMEOUT }).eq(0);
+const chosenList = () => cy.get(LIST, { timeout: TIMEOUT }).eq(1);
 const itemTexts = ($items) => $items.toArray().map((li) => li.querySelector(':is(.listItemText,[class*="-listItemText-"])')?.textContent.trim());
-const permissionItems = (list) => list().find('li').filter((_, li) => !!li.querySelector(':is(.listItemText,[class*="-listItemText-"])'));
+// The li of each permission (not the module section li around them, on MUI v4).
+const permissionItems = (list) => list().find('li').filter((_, li) => {
+  const text = li.querySelector(':is(.listItemText,[class*="-listItemText-"])');
+  return !!text && text.closest('li') === li;
+});
 
 function moveFirstPermission(fromList) {
   return permissionItems(fromList).first().then(($li) => {
@@ -70,6 +77,9 @@ function filterRoles(name) {
 }
 
 const roleRow = (name) => cy.contains('table tbody td', new RegExp(`^\\s*${name}\\s*$`), { timeout: TIMEOUT }).parent('tr');
+// A row action: a text button, or an icon button or link with that tooltip.
+const rowAction = (name, label) => roleRow(name).find('button, a')
+  .filter((_, el) => isActionControl(el, label)).first().click();
 const confirmOk = () => cy.get('[role="dialog"]').contains('button', 'Ok').click();
 
 const permissions = { initial: [], current: [] };
@@ -116,7 +126,7 @@ describe('Administration / Roles Management', () => {
 
   it('Modifies a role (OCM-175)', () => {
     filterRoles(roleName);
-    roleRow(roleName).contains('button', 'Edit').click();
+    rowAction(roleName, 'Edit');
     cy.contains(`Role Details`, { timeout: TIMEOUT });
     field('Role Name').should('have.value', roleName);
     permissionItems(chosenList).should('have.length', permissions.initial.length);
@@ -135,7 +145,7 @@ describe('Administration / Roles Management', () => {
       permissions.current = permissions.initial.filter((p) => p !== removed).concat(added);
     });
     filterRoles(roleName);
-    roleRow(roleName).contains('button', 'Edit').click();
+    rowAction(roleName, 'Edit');
     permissionItems(chosenList).should(($items) => {
       expect(itemTexts($items)).to.have.members(permissions.current);
     });
@@ -143,7 +153,7 @@ describe('Administration / Roles Management', () => {
 
   it('Duplicates a role (OCM-174)', () => {
     filterRoles(roleName);
-    roleRow(roleName).contains('button', 'Duplicate').click();
+    rowAction(roleName, 'Duplicate');
     field('Role Name').should('have.value', '');
     cy.contains('label', 'System').parent().find('input[type="checkbox"]').should('not.be.checked');
     cy.contains('label', 'Blocked').parent().find('input[type="checkbox"]').should('not.be.checked');
@@ -156,7 +166,7 @@ describe('Administration / Roles Management', () => {
     cy.waitForJournalProgress();
 
     filterRoles(duplicateName);
-    roleRow(duplicateName).contains('button', 'Edit').click();
+    rowAction(duplicateName, 'Edit');
     permissionItems(chosenList).should(($items) => {
       expect(itemTexts($items)).to.have.members(permissions.current);
     });
@@ -164,7 +174,7 @@ describe('Administration / Roles Management', () => {
 
   it('Deletes a role (OCM-173)', () => {
     filterRoles(roleName);
-    roleRow(roleName).contains('button', 'Delete').click();
+    rowAction(roleName, 'Delete');
     cy.get('[role="dialog"]').should('contain', `Are you sure you want to delete ${roleName}?`);
     confirmOk();
     cy.waitForJournalProgress();
