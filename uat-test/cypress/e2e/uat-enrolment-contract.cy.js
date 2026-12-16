@@ -11,6 +11,7 @@
 // insurees they cover are the insured family's head and member, who live there.
 // Nothing is placed in region r2.
 import { baseline } from '../support/baseline';
+import { contributionPlanTypeArg } from '../support/helpers/schema';
 
 const runId = Date.now().toString(36).slice(-5).toUpperCase();
 const TODAY = new Date();
@@ -58,9 +59,9 @@ const seeded = { policyHolders: [], contracts: [] };
 
 const seedBundle = () => {
   const productId = baseline().products.basic.id;
-  mutate('createContributionPlan', `code: "CP${runId}" name: "UAT CP ${runId}" calculation: "${INCOME_PERCENT_RULE}"
-    benefitPlanType_Model: "Product" benefitPlanId: "${productId}" periodicity: 12 dateValidFrom: "${iso(TODAY)}"
-    jsonExt: ${jsonExt({ calculation_rule: { rate: '5', includeFamily: false } })}`);
+  contributionPlanTypeArg('Product').then((planType) => mutate('createContributionPlan', `code: "CP${runId}" name: "UAT CP ${runId}"
+    calculation: "${INCOME_PERCENT_RULE}" ${planType} benefitPlanId: "${productId}" periodicity: 12 dateValidFrom: "${iso(TODAY)}"
+    jsonExt: ${jsonExt({ calculation_rule: { rate: '5', includeFamily: false } })}`));
   mutate('createContributionPlanBundle', `code: "CB${runId}" name: "UAT bundle ${runId}" periodicity: 12 dateValidFrom: "${iso(TODAY)}"`);
   gql(`{ contributionPlan(code: "CP${runId}") { edges { node { id } } }
          contributionPlanBundle(code: "CB${runId}") { edges { node { id } } } }`).then((data) => {
