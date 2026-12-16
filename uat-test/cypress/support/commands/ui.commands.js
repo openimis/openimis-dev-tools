@@ -46,11 +46,15 @@ export function registerUiCommands() {
         if ($field.is('input')) {
           cy.wrap($field).clear({ force: true }).type(value, { force: true });
         } else {
-          cy.wrap($field).click();
+          // Forced: a v4 select with a clear button has the button over its middle.
+          cy.wrap($field).click({ force: true });
         }
       });
 
-    cy.contains('[role="listbox"] li', value).click({ force: true });
+    // The open listbox: the last visible one (a closed v4 select can leave its own mounted).
+    const visible = ($l) => $l.filter((_, l) => Cypress.dom.isVisible(l));
+    cy.get('[role="listbox"]').should(($l) => expect(visible($l).length, 'open listbox').to.be.above(0))
+      .then(($l) => cy.wrap(visible($l).last()).contains('li', value).click({ force: true }));
   });
 
   Cypress.Commands.add('assertMuiInput', (label, value, inputTag = 'input') => {
@@ -353,6 +357,16 @@ export function registerUiCommands() {
   // closing cannot be picked; otherwise from the visible popups (by the popup's own
   // visibility: Cypress counts an option scrolled out of its menu as hidden).
   Cypress.Commands.add('chooseMuiAutocomplete', (label, value = null) => {
+    // Some pickers are a plain Select on older modules (MUI v4 `[aria-haspopup="listbox"]`
+    // button, its input hidden): choose the option there.
+    cy.contains('label', label, { matchCase: false }).siblings('.MuiInputBase-root').then(($root) => {
+      if ($root.find('[role="button"][aria-haspopup="listbox"]').length && !$root.find('input.MuiAutocomplete-input').length) {
+        if (value) cy.chooseMuiSelect(label, value);
+        else cy.chooseFirstMuiSelect(label);
+      } else chooseInAutocomplete(label, value);
+    });
+  });
+  const chooseInAutocomplete = (label, value) => {
     const inputSelector = () => cy.contains('label', label, { matchCase: false })
       .siblings('.MuiInputBase-root')
       .find('input');
@@ -382,11 +396,8 @@ export function registerUiCommands() {
         expect(matchingOptions($input).length, `option ${value ?? '(first)'} for ${label}`).to.be.above(0);
       })
       .then(($input) => cy.wrap(matchingOptions($input).first()).click({ force: true }));
-  });
+  };
 
-  // Clicks a row action. Searchers built on fe-core ActionMenu put the actions
-  // behind a "..." button (MoreHoriz icon) opening a menu; older ones render
-  // the action as a button in the row. Handles both.
   // Asserts no table row contains the text. Works on an empty table, which renders no
   // row at all on some lists (a filter on no element fails in Cypress).
   Cypress.Commands.add('shouldHaveNoRowWith', (text) => {
@@ -396,6 +407,9 @@ export function registerUiCommands() {
     });
   });
 
+  // Clicks a row action. Searchers built on fe-core ActionMenu put the actions
+  // behind a "..." button (MoreHoriz icon) opening a menu; older ones render
+  // the action as a button in the row. Handles both.
   Cypress.Commands.add('clickRowAction', (rowText, actionLabel) => {
     // "..." menu: a Material Symbols span ("more_horiz") or an SVG MoreHoriz icon.
     const moreButton = ($row) => $row.find('button').filter((_, b) => hasIcon(b, 'more_horiz'));
@@ -403,9 +417,13 @@ export function registerUiCommands() {
     // name the object in the tooltip ("Delete item"): a tooltip starting with the action
     // word counts too.
     const tooltipMatches = (tip) => tip === actionLabel || (tip ?? '').startsWith(`${actionLabel} `);
-    const inlineButton = ($row) => $row.find('button').filter((_, b) =>
-      buttonLabel(b) === actionLabel
-      || [b, b.parentElement].some((el) => el && [el.getAttribute('aria-label'), el.getAttribute('title')].some(tooltipMatches)));
+    // Last resort: an icon button without tooltip showing the action's icon (Delete).
+    const inlineButton = ($row) => {
+      const labelled = $row.find('button').filter((_, b) =>
+        buttonLabel(b) === actionLabel
+        || [b, b.parentElement].some((el) => el && [el.getAttribute('aria-label'), el.getAttribute('title')].some(tooltipMatches)));
+      return labelled.length ? labelled : $row.find('button').filter((_, b) => hasIcon(b, actionLabel.toLowerCase()));
+    };
     cy.contains('tr', rowText)
       .should(($row) => {
         expect(moreButton($row).length + inlineButton($row).length, `"${actionLabel}" action or "..." menu in the row`).to.be.above(0);
@@ -419,6 +437,24 @@ export function registerUiCommands() {
           cy.wrap(inlineButton($row).first()).click({ force: true });
         }
       });
+  });
+
+  // Selects the searcher row holding `code`. The click goes to the code cell (other cells
+  // may hold pickers) and is repeated when a searcher refresh dropped the selection: a
+  // typed filter can start a search after its debounce, once the results look settled.
+  Cypress.Commands.add('selectSearcherRow', (code, { attempts = 4 } = {}) => {
+    const attempt = (left) => {
+      // Forced: an older searcher can leave an invisible popover backdrop over the rows;
+      // the Mui-selected check below tells whether the click selected the row.
+      cy.contains('tbody tr td', code).click({ force: true });
+      cy.wait(1000); // eslint-disable-line cypress/no-unnecessary-waiting
+      cy.contains('tbody tr', code).then(($tr) => {
+        if ($tr.hasClass('Mui-selected')) return;
+        if (left <= 1) throw new Error(`Row ${code} could not be selected`);
+        attempt(left - 1);
+      });
+    };
+    attempt(attempts);
   });
 
   // Clicks an action of a searcher's results header (e.g. "Submit Selected"). fe-core

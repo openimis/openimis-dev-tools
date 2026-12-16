@@ -4,6 +4,7 @@
 // status leaving RECEIVED (0 = received, 1 = error, 2 = success).
 
 import { TIMEOUTS } from './constants';
+import { JOURNAL_ROW } from './helpers/mui';
 
 const CLIENT_MUTATION_ID = /clientMutationId:\s*"([^"]+)"/;
 const tracker = { sent: [], consumed: 0 };
@@ -56,8 +57,7 @@ function journalRowsOf($rows, ids) {
   return Cypress.$(mapped.filter(([, m]) => ids.includes(m?.clientMutationId)).map(([li]) => li));
 }
 
-// A plain class, or a JSS one ("Connect(JournalDrawer)-jrnlItem-62") on older fe-core.
-const JOURNAL_ROWS = 'ul.MuiList-root li:is(.jrnlItem,[class*="-jrnlItem-"])';
+const JOURNAL_ROWS = `ul.MuiList-root ${JOURNAL_ROW}`;
 
 // Wraps the page's fetch on every page load. Unlike cy.intercept, which Cypress clears
 // between tests, the listener also sees mutations sent from a nested describe's

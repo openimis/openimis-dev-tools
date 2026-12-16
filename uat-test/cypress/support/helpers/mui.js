@@ -32,7 +32,30 @@ const SVG_ICONS = {
   check: { testId: 'CheckIcon', path: 'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z' },
   file_copy: { testId: 'FileCopyIcon', path: 'M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1z' },
   restore_page: { testId: 'RestorePageIcon', path: 'M14 2H6c-1.1 0-1.99.9-1.99 2L4 20' },
+  // fe-claim v4 claim page: Print (ListAlt) and Attachments (AttachFile) icon buttons.
+  list_alt: { testId: 'ListAltIcon', path: 'M19 5v14H5V5h14m1.1-2H3.9c-.5 0-.9.4-.9.9v16.2' },
+  attach_file: { testId: 'AttachFileIcon', path: 'M16.5 6v11.5c0 2.21-1.79 4-4 4s-4-1.79-4-4V5' },
+  // The journal's success mark: check_circle on MUI 5+, CheckCircleOutline in the v4
+  // JournalDrawer (a plain Check on some).
+  check_circle: {
+    testId: ['CheckCircleIcon', 'CheckCircleOutlineIcon', 'CheckIcon'],
+    path: [
+      'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5',
+      'M16.59 7.58L10 14.17l-3.59-3.58L5 12l5 5 8-8zM12 2',
+      'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
+    ],
+  },
 };
+
+// Journal drawer rows and their status icon: plain classes, or JSS ones
+// ("Connect(JournalDrawer)-jrnlItem-62") on an older fe-core.
+export const JOURNAL_ROW = 'li:is(.jrnlItem,[class*="-jrnlItem-"])';
+// Its status icon (an error one has its own class: jrnlErrorIcon).
+export const JOURNAL_ICON = ':is(.jrnlIcon,.jrnlErrorIcon,[class*="-jrnlIcon-"],[class*="-jrnlErrorIcon-"])';
+// The rows of the open journal drawer.
+export const JOURNAL_DRAWER_ROWS = `.MuiDrawer-paperAnchorRight ${JOURNAL_ROW}, .MuiDrawer-anchorRight .MuiDrawer-paper ${JOURNAL_ROW}`;
+// True when a journal row shows the success mark.
+export const journalRowSucceeded = (row) => [...Cypress.$(row).find(JOURNAL_ICON)].some((el) => hasIcon(el, 'check_circle'));
 
 // True when `el` (a button) shows the icon `name` (Material Symbols name, e.g. "more_horiz").
 export function hasIcon(el, name) {
