@@ -1025,7 +1025,8 @@ describe('Health Facility Claims (UAT)', () => {
       cy.wrap(null).then(() => expect(districtHfs, 'health facilities of the hospital district').to.include(hospitalCode()));
       loginAs();
       // The main menu entry: "Claims & Benefits", "Claims" on older menus.
-      cy.contains('button', /^\s*Claims(?: & Benefits)?\s*$/).click();
+      // Compared without the icon glyph a menu button may hold.
+      cy.get('button').filter((_, b) => /^Claims(?: & Benefits)?$/.test(buttonLabel(b))).first().click();
       cy.get('[role="menu"], .MuiPopover-paper, .MuiMenu-paper').filter(':visible').first().should(($menu) => {
         expect($menu.text()).to.contain('Health Facility Claims');
         expect($menu.text()).not.to.contain('Reviews');
