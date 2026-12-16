@@ -105,6 +105,19 @@ export function registerPaymentPlanCommands() {
     cy.contains('General Information');
   });
 
+  // The plan type select. Where the English label is missing (an assembly whose language
+  // pack blanks it), the field and its options show their keys: paymentPlan.type(.product).
+  const PLAN_TYPE_KEYS = { Product: 'product', Program: 'benefitplan' };
+  Cypress.Commands.add('choosePaymentPlanType', (type) => {
+    cy.contains('label', /^\s*(?:Type|paymentPlan\.type)[\s*]*$/)
+      .siblings('.MuiInputBase-root')
+      .find('[role="combobox"], [role="button"]')
+      .first()
+      .click();
+    const key = PLAN_TYPE_KEYS[type];
+    cy.contains('[role="listbox"] li', new RegExp(`^(?:${type}${key ? `|paymentPlan\\.type\\.${key}` : ''})$`)).click({ force: true });
+  });
+
   Cypress.Commands.add('fillPaymentPlanForm', ({
     type,
     code,
@@ -118,7 +131,7 @@ export function registerPaymentPlanCommands() {
     advancedCriteria,
   }) => {
     if (type) {
-      cy.chooseMuiSelect('Type', type);
+      cy.choosePaymentPlanType(type);
     }
     if (code !== undefined) {
       cy.enterMuiInput('Code', code);

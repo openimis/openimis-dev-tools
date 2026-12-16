@@ -82,7 +82,7 @@ const created = [];
 
 const createProductPlan = (plan) => {
   cy.openCreatePaymentPlan();
-  cy.chooseMuiSelect('Type', 'Product');
+  cy.choosePaymentPlanType('Product');
   // Product type: 'Product' picker and 'Periodicity (no of months)' shown.
   cy.contains('label', 'Product').should('be.visible');
   cy.contains('label', 'Periodicity (no of months)').should('be.visible');
@@ -136,7 +136,7 @@ describe('UAT Benefit Plan - Payment Plans', () => {
   itWithModules(['social_protection', 'calcrule_social_protection'], 'creates a Program payment plan with the social protection rule (OCM-1227)', () => {
     const plan = { code: planCode('PPCT'), name: `UAT PP Cash Transfer ${runId}` };
     cy.openCreatePaymentPlan();
-    cy.chooseMuiSelect('Type', 'Program');
+    cy.choosePaymentPlanType('Program');
     cy.contains('label', 'Periodicity (no of months)').should('not.exist');
 
     cy.enterMuiInput('Code', plan.code);
