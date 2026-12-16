@@ -1,3 +1,5 @@
+import { cellText, childTable } from '../support/helpers/claim';
+
 // Claim checks at submission (TestLink "Benefits and Claims / Claim", OCM-53..77, 98):
 // a claim that breaks a product, policy or medical rule is rejected, with the reason
 // on the claim and on the rejected rows.
@@ -25,11 +27,11 @@ const submitFromList = (code) => {
   cy.visit('/front/claim/healthFacilities');
   cy.waitForSearcherLoaded();
   cy.enterMuiInput('Claim No.', code, 'input');
-  // Select the row once the filtered result is in, then check the selection held
-  // (a refresh clears it and the menu would offer no "Submit Selected").
+  // Select the row once the filtered result is in, and again if a refresh cleared it
+  // (the menu would then offer no "Submit Selected").
   cy.searchUntil(($rows) => $rows.length === 1);
-  cy.get('tbody tr').should('have.length', 1).and('contain.text', code).click();
-  cy.get('tbody tr').should('have.class', 'Mui-selected');
+  cy.get('tbody tr').should('have.length', 1).and('contain.text', code);
+  cy.selectSearcherRow(code);
   cy.clickSearcherAction('Submit Selected');
   cy.waitForJournalProgress();
 };
@@ -41,13 +43,12 @@ const assertRows = (claim, expected) => {
     const reasons = expected.rows?.[kind];
     if (!reasons) continue;
     // The rows table has no <th>: its first row holds the column names.
-    const cellText = (cell) => (cell.innerText || cell.querySelector('input')?.value || '').trim();
     cy.get('table')
       .should(($tables) => {
-        const $t = $tables.filter((_, t) => t.rows[0] && cellText(t.rows[0].cells[0]) === header);
-        expect($t.length, `${header} table`).to.eq(1);
-        const names = [...$t[0].rows[0].cells].map(cellText);
-        const rows = [...$t[0].rows].slice(1).filter((r) => cellText(r.cells[0]) || r.querySelector('input'));
+        const t = childTable($tables, header);
+        expect(t, `${header} table`).to.exist;
+        const { names } = t;
+        const rows = t.rows.filter((r) => cellText(r.cells[0]) || r.querySelector('input'));
         reasons.forEach((reason, i) => {
           const cells = rows[i] ? [...rows[i].cells].map(cellText) : [];
           expect(cells[names.indexOf('Status')], `${header} row ${i + 1} status`).to.eq('Rejected');

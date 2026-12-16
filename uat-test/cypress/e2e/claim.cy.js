@@ -1,4 +1,5 @@
 import { baseline } from '../support/baseline';
+import { JOURNAL_DRAWER_ROWS, hasIcon, journalRowSucceeded } from '../support/helpers/mui';
 
 // Claim restoration, complex (package) service and duplication.
 //
@@ -75,7 +76,7 @@ const seedRejectedClaim = (code) => {
     });
 };
 
-const fab = (icon) => cy.get('button.MuiFab-root').filter(`:has(.material-symbols-outlined:contains("${icon}"))`).first();
+const fab = (icon) => cy.get('button.MuiFab-root').filter((_, b) => hasIcon(b, icon)).first();
 
 // Searches Health Facility Claims by code (any status) and waits for the row.
 const findClaim = (code) => {
@@ -95,8 +96,8 @@ const openClaim = (code) => {
 const save = (code) => {
   cy.clickSave('Save changes');
   cy.waitForJournalProgress();
-  cy.get('.MuiDrawer-paperAnchorRight li.jrnlItem, .MuiDrawer-anchorRight .MuiDrawer-paper li.jrnlItem').first().should('contain', code)
-    .find(':is(.jrnlIcon,[class*="-jrnlIcon-"])').should('contain', 'check_circle');
+  cy.get(JOURNAL_DRAWER_ROWS).first().should('contain', code)
+    .should(($row) => expect(journalRowSucceeded($row), 'journal entry succeeded').to.be.true);
 };
 
 describe('Test for claim restoration', () => {

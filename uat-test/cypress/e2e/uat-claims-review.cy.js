@@ -1,5 +1,6 @@
 import { baseline } from '../support/baseline';
 import { TIMEOUTS } from '../support/constants';
+import { JOURNAL_DRAWER_ROWS, journalRowSucceeded } from '../support/helpers/mui';
 
 // UAT "Benefits and Claims / Claim / Review": the Reviews page (filters, random and
 // amount based selection, review and feedback status changes, processing) and the
@@ -31,7 +32,8 @@ const isoDay = (offset) => {
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
-const CARE_DAY = 0;
+// Tomorrow with UAT_CLAIM_CARE_DAY=1 (see scripts/claim-seed.mjs).
+const CARE_DAY = Cypress.env('claimCareDay') ?? 0;
 const D = (offset = 0) => isoDay(CARE_DAY + offset);
 
 // --- GraphQL seeding ---------------------------------------------------------------
@@ -281,7 +283,12 @@ const REVIEWS = '/front/claim/reviews';
 // Status columns of Reviews hold a picker (or its read-only value) and an icon button:
 // keep the picker's text.
 const cellText = (cell) => {
-  const picker = cell.querySelector('[role="combobox"], input:not(.MuiSelect-nativeInput):not([type="hidden"])');
+  // A v4 Select shows its value as the text of a [role=button] div.
+  const select = cell.querySelector('[role="button"][aria-haspopup="listbox"]');
+  if (select) return select.innerText.trim();
+  // A v4 Autocomplete has role=combobox on its root div, the value in its input.
+  const root = cell.querySelector('[role="combobox"], input:not(.MuiSelect-nativeInput):not([type="hidden"])');
+  const picker = root && !root.matches('input') && root.querySelector('input') ? root.querySelector('input') : root;
   if (picker) return (picker.value ?? picker.innerText ?? '').trim() || picker.innerText.trim();
   const copy = cell.cloneNode(true);
   copy.querySelectorAll('.material-symbols-outlined, button').forEach((el) => el.remove());
@@ -328,45 +335,25 @@ const searchNow = () => cy.clickSearch();
 const quickFilter = (label, value) => {
   const box = () => cy.contains('label', new RegExp(`^${label.replace(/[.]/g, '\\.')}\\s*\\*?$`)).siblings('.MuiInputBase-root');
   box().find('input').clear({ force: true }).type(String(value), { force: true, delay: 0 });
-  box().find('button').click();
+  // Forced: an older Searcher leaves an invisible popover backdrop over the filters.
+  box().find('button').click({ force: true });
 };
 
-const moreMenu = () =>
-  cy.get('button.MuiIconButton-root')
-    .filter(':has(.material-symbols-outlined:contains("more_horiz"))')
-    .filter((_, b) => !b.closest('tbody'))
-    .first()
-    .click();
+// A header button, or an item of the "..." menu once more actions apply (fe-core).
+const chooseAction = (label) => cy.clickSearcherAction(label);
 
-const chooseAction = (label) => {
-  moreMenu();
-  cy.contains('[role="menuitem"]', label).should('be.visible').click();
-};
-
-// Selects the rows of the given codes and checks the header count. The click goes to
-// the code cell (other cells may hold pickers) and is repeated when a searcher
-// refresh dropped the selection.
-const selectRow = (code, attempt = 0) => {
-  cy.contains('tbody tr td', code).click();
-  cy.wait(500); // eslint-disable-line cypress/no-unnecessary-waiting
-  cy.contains('tbody tr', code).then(($tr) => {
-    if ($tr.hasClass('Mui-selected')) return;
-    if (attempt >= 3) throw new Error(`Row ${code} could not be selected`);
-    selectRow(code, attempt + 1);
-  });
-};
-
+// Selects the rows of the given codes (cy.selectSearcherRow) and checks the header count.
 const selectRows = (codes) => {
   cy.waitForSearcherLoaded({});
-  codes.forEach((code) => selectRow(code));
+  codes.forEach((code) => cy.selectSearcherRow(code));
   cy.contains(`Selected ${codes.length} claim(s)`).should('exist');
 };
 
-const journalFirst = () => cy.get('.MuiDrawer-paperAnchorRight li.jrnlItem, .MuiDrawer-anchorRight .MuiDrawer-paper li.jrnlItem', { timeout: TIMEOUTS.SERVER_RESULT }).first();
+const journalFirst = () => cy.get(JOURNAL_DRAWER_ROWS, { timeout: TIMEOUTS.SERVER_RESULT }).first();
 
 const expectJournal = (label) => {
   journalFirst().should('contain', label);
-  journalFirst().find(':is(.jrnlIcon,[class*="-jrnlIcon-"])').should('contain', 'check_circle');
+  journalFirst().should(($row) => expect(journalRowSucceeded($row), 'journal entry succeeded').to.be.true);
 };
 
 const closeAlert = () => cy.get('[role="dialog"]').contains('button', /ok|close/i).click();
@@ -428,7 +415,8 @@ describe('Claim reviews (UAT)', () => {
       expectRows((rows) => {
         expect(rows.length, 'rows').to.be.greaterThan(1);
         rows.forEach((r) => {
-          expect(r['Health Facility'], r['Claim No.']).to.eq(hospitalCode());
+          // The facility code, followed by its name on older lists.
+          expect(r['Health Facility'].split(/\s+/)[0], r['Claim No.']).to.eq(hospitalCode());
           expect(r.Status, r['Claim No.']).to.eq('Checked');
           expect(inRange(r), `${r['Claim No.']} claimed ${r['Claimed Date']}`).to.be.true;
         });
@@ -555,10 +543,15 @@ describe('Claim reviews (UAT)', () => {
       cy.waitForJournalProgress();
       expectJournal(`Save claim ${claim.code} review`);
       // The value cell of the "Total Approved" row (text or read-only input), not its label.
-      cy.contains('tr', 'Total Approved').should(($tr) => {
-        const values = $tr.find('td').toArray().filter((td) => !td.innerText.includes('Total Approved'))
-          .map((td) => [td.innerText, ...[...td.querySelectorAll('input')].map((i) => i.value)].join(' ')).join(' ');
-        expect(values, 'Total Approved').to.contain('6');
+      // Forms without that row show the claim's approved amount in its "Approved" field.
+      cy.get('body').should(($body) => {
+        const $tr = $body.find('tr').filter((_, tr) => tr.innerText.includes('Total Approved'));
+        const values = $tr.length
+          ? $tr.first().find('td').toArray().filter((td) => !td.innerText.includes('Total Approved'))
+            .map((td) => [td.innerText, ...[...td.querySelectorAll('input')].map((i) => i.value)].join(' ')).join(' ')
+          : $body.find('label').filter((_, l) => /^\s*Approved\s*$/.test(l.textContent))
+            .siblings('.MuiInputBase-root').find('input').val();
+        expect(values, 'Total Approved').to.match(/\b6\b/);
       });
       openReviews();
       filter({ status: 'Any', code: claim.code });
@@ -621,11 +614,22 @@ describe('Claim reviews (UAT)', () => {
       filter({ status: 'Checked', code: claim.code });
       searchNow();
       expectRows((rows) => expect(rows[0]?.['Feedback Status']).to.eq('Selected'));
-      cy.contains('tbody tr', claim.code).contains('button', /feedback/i).click();
+      // A "Feedback" button, or an icon button with the tooltip "Deliver Feedback".
+      cy.contains('tbody tr', claim.code).find('button').filter((_, b) => /feedback/i.test(b.innerText)
+        || [b, b.parentElement].some((el) => /feedback/i.test(el.getAttribute('title') || el.getAttribute('aria-label') || '')))
+        .should('have.length.at.least', 1).first().click();
       cy.location('pathname').should('eq', `/front/claim/feedback/${claim.uuid}`);
       cy.contains('h6', 'Feedback').should('exist');
       cy.pickTodayInDatePicker('Feedback Date');
-      cy.chooseMuiAutocomplete('Enrolment Officer', run.officerCode);
+      // Older feedback forms show the officer picker without a label, its name as placeholder.
+      cy.get('body').then(($body) => {
+        if ($body.find('label').filter((_, l) => l.textContent.includes('Enrolment Officer')).length) {
+          cy.chooseMuiAutocomplete('Enrolment Officer', run.officerCode);
+        } else {
+          cy.get('input[placeholder*="Officer"]').first().clear({ force: true }).type(run.officerCode, { force: true, delay: 0 });
+          cy.contains('[role="listbox"] li', run.officerCode).click({ force: true });
+        }
+      });
       // Tristate sliders (Unknown / No / Yes) and the assessment slider: click a mark label.
       const mark = (question, answer) =>
         cy.contains('p, span, div', new RegExp(`^${question}$`)).closest('.MuiGrid-container').find('.MuiSlider-markLabel').contains(answer).click({ force: true });
@@ -633,7 +637,8 @@ describe('Claim reviews (UAT)', () => {
       mark('Payment Asked', 'No');
       mark('Drugs Prescribed', 'Yes');
       mark('Drugs Received', 'Yes');
-      cy.get('.assessment .MuiSlider-markLabel').contains(/^Good$/).click({ force: true });
+      // The assessment slider: class "assessment", or JSS ("FeedbackPanel-assessment-12").
+      cy.get(':is(.assessment,[class*="-assessment-"]) .MuiSlider-markLabel').contains(/^Good$/).click({ force: true });
       cy.clickSave('Save changes');
       cy.waitForJournalProgress();
       expectJournal(`Deliver claim ${claim.code} feedback`);

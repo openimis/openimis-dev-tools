@@ -1,5 +1,7 @@
 import { baseline } from '../support/baseline';
 import { TIMEOUTS } from '../support/constants';
+import { JOURNAL_DRAWER_ROWS, JOURNAL_ICON, SELECT_TRIGGER, buttonLabel, hasIcon, journalRowSucceeded } from '../support/helpers/mui';
+import { cellText, childTable, pickerInputs } from '../support/helpers/claim';
 
 // UAT "Benefits and Claims / Claim / Health Facility Claims" and the submission
 // scenarios of "Claim / Review" not covered by claim-checks.cy.js.
@@ -25,6 +27,40 @@ import { TIMEOUTS } from '../support/constants';
 const hospitalCode = () => baseline().healthFacilities.hospital.code;
 const claimAdminCode = () => baseline().users.hospitalClaimAdmin.username;
 const diagnosisCode = () => baseline().diagnoses[0].code;
+// The claim date: "Date Claimed", or "Claim Entry Date" on older forms.
+const DATE_CLAIMED = /^\s*(?:Date Claimed|Claim Entry Date)\b/;
+
+// Sets the claim date. Forms that stamp it (read-only "Claim Entry Date") show today:
+// that is checked instead, and the claim keeps today's date.
+const setDateClaimed = (date) => cy.contains('label', DATE_CLAIMED).parent().find('input').first().then(($input) => {
+  if ($input.is(':disabled')) {
+    cy.assertMuiDatePickerValue(DATE_CLAIMED, dmy(isoDay(0)));
+  } else {
+    cy.selectDateFromCalendar(DATE_CLAIMED, date);
+  }
+});
+
+// The duplicate claim code message ("Claim code already registered" on older forms).
+const CODE_TAKEN = /Claim code already (?:exists|registered)/;
+
+// The "Claim Prefix" a form puts before the typed Claim No. ('' without one), once
+// filled (it is built from the facility, the care year and the program).
+const claimPrefix = () => cy.get('body').then(($body) => {
+  const prefixInput = () => Cypress.$('label').filter((_, l) => /^\s*Claim Prefix\b/.test(l.textContent))
+    .siblings('.MuiInputBase-root').find('input');
+  if (!prefixInput().length) return '';
+  return cy.wrap(null).should(() => expect(prefixInput().val(), 'claim prefix').to.match(/\S/))
+    .then(() => prefixInput().val());
+});
+
+// Forms that tie a claim to a program show a required "Claim Program" picker: the
+// baseline program is chosen when it is empty.
+const chooseClaimProgram = () => cy.get('body').then(($body) => {
+  const $label = $body.find('label').filter((_, l) => /^\s*Claim Program\b/.test(l.textContent));
+  if (!$label.length || !baseline().program) return;
+  const value = $label.siblings('.MuiInputBase-root').find('input').val();
+  if (!value) cy.chooseMuiAutocomplete('Claim Program', baseline().program.name);
+});
 
 const runId = Date.now().toString(36).slice(-4).toUpperCase();
 
@@ -35,8 +71,13 @@ const isoDay = (offset) => {
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
-const CARE_DAY = 0;
+// Tomorrow with UAT_CLAIM_CARE_DAY=1 (see scripts/claim-seed.mjs).
+const CARE_DAY = Cypress.env('claimCareDay') ?? 0;
 const D = (offset = 0) => isoDay(CARE_DAY + offset);
+const dmy = (iso) => iso.split('-').reverse().join('-');
+// A care day the claim form accepts: its date pickers refuse days after today, so a
+// claim entered in the UI is for today even when CARE_DAY moves API claims to tomorrow.
+const UI_DAY = () => isoDay(Math.min(CARE_DAY, 0));
 
 // --- GraphQL seeding ---------------------------------------------------------------
 const decodeId = (relayId) => Number(atob(relayId).split(':')[1]);
@@ -291,7 +332,18 @@ const seedRun = () => {
 // --- UI helpers --------------------------------------------------------------------
 const LIST = '/front/claim/healthFacilities';
 
-const cellText = (cell) => (cell.innerText || cell.querySelector('input')?.value || '').trim();
+
+// The value of a column ("Quantity", "Price") in a row of the Service or Item table, by
+// its data-cy (claim-service-0-quantity) or, on forms without one, by the column name.
+const childValue = (header, index, column) => cy.get('body').should(($body) => {
+  const tagged = $body.find(`[data-cy="claim-${header.toLowerCase()}-${index}-${column.toLowerCase()}"]`);
+  if (!tagged.length) expect(childTable($body.find('table'), header)?.rows[index], `${header} row ${index + 1}`).to.exist;
+}).then(($body) => {
+  const tagged = $body.find(`[data-cy="claim-${header.toLowerCase()}-${index}-${column.toLowerCase()}"]`);
+  if (tagged.length) return tagged.val();
+  const t = childTable($body.find('table'), header);
+  return t.rows[index].cells[t.names.indexOf(column)].querySelector('input').value;
+});
 
 // The searcher table: header row = last thead row; yields one object per body row.
 const readSearcher = ($tables) => {
@@ -325,60 +377,78 @@ const search = ({ status = 'Any', code, chfId } = {}) => {
   cy.clickSearch();
 };
 
-const moreMenu = () =>
-  cy.get('button.MuiIconButton-root')
-    .filter(':has(.material-symbols-outlined:contains("more_horiz"))')
-    .filter((_, b) => !b.closest('tbody'))
-    .first()
-    .click();
+// A header button, or an item of the "..." menu once more actions apply (fe-core).
+const chooseAction = (label) => cy.clickSearcherAction(label);
 
-const chooseAction = (label) => {
-  moreMenu();
-  cy.contains('[role="menuitem"]', label).should('be.visible').click();
-};
+// The searcher's actions for the selection: menu items behind "...", or header buttons
+// when only two apply (fe-core SelectionMenu).
+const expectSearcherActions = ({ shown = [], hidden = [] }) => cy.get('body').then(($body) => {
+  const $more = $body.find('button').filter((_, b) => !b.closest('tbody') && hasIcon(b, 'more_horiz'));
+  if ($more.length) {
+    cy.wrap($more.first()).click();
+    shown.forEach((label) => cy.contains('[role="menuitem"]', label).should('be.visible'));
+    // Visible items only: a v4 menu keeps the items of earlier states mounted, hidden.
+    hidden.forEach((label) => cy.get('body').should(($b) => {
+      expect($b.find('[role="menuitem"]').filter((_, m) => Cypress.dom.isVisible(m) && m.textContent.includes(label)), `"${label}" item`).to.have.length(0);
+    }));
+    // Escape on the open menu (a v4 menu ignores it on the body); it then stays mounted, hidden.
+    // (jQuery :visible counts a menu hidden by visibility; Cypress.dom.isVisible does not).
+    cy.get('[role="menu"]').filter((_, m) => Cypress.dom.isVisible(m)).first().type('{esc}', { force: true });
+    cy.get('body').should(($b) => expect($b.find('[role="menu"]').filter((_, m) => Cypress.dom.isVisible(m))).to.have.length(0));
+  } else {
+    const headerButton = (label) => $body.find('button').filter((_, b) => !b.closest('tbody') && buttonLabel(b).toLowerCase() === label.toLowerCase());
+    shown.forEach((label) => expect(headerButton(label), `"${label}" action`).to.have.length.at.least(1));
+    hidden.forEach((label) => expect(headerButton(label), `"${label}" action`).to.have.length(0));
+  }
+});
 
-// Selects the rows of the given codes and checks the header count. The click goes to
-// the code cell (other cells may hold pickers) and is repeated when a searcher
-// refresh dropped the selection.
-const selectRow = (code, attempt = 0) => {
-  cy.contains('tbody tr td', code).click();
-  cy.wait(500); // eslint-disable-line cypress/no-unnecessary-waiting
-  cy.contains('tbody tr', code).then(($tr) => {
-    if ($tr.hasClass('Mui-selected')) return;
-    if (attempt >= 3) throw new Error(`Row ${code} could not be selected`);
-    selectRow(code, attempt + 1);
-  });
-};
-
+// Selects the rows of the given codes (cy.selectSearcherRow) and checks the header count.
 const selectRows = (codes) => {
   cy.waitForSearcherLoaded({});
-  codes.forEach((code) => selectRow(code));
+  codes.forEach((code) => cy.selectSearcherRow(code));
   cy.contains(`Selected ${codes.length} claim(s)`).should('exist');
 };
 
-const journalFirst = () => cy.get('.MuiDrawer-paperAnchorRight li.jrnlItem, .MuiDrawer-anchorRight .MuiDrawer-paper li.jrnlItem', { timeout: TIMEOUTS.SERVER_RESULT }).first();
+const journalFirst = () => cy.get(JOURNAL_DRAWER_ROWS, { timeout: TIMEOUTS.SERVER_RESULT }).first();
 
 const expectJournal = (label, { ok = true } = {}) => {
   journalFirst().should('contain', label);
-  if (ok) journalFirst().find(':is(.jrnlIcon,[class*="-jrnlIcon-"])').should('contain', 'check_circle');
+  if (ok) journalFirst().should(($row) => expect(journalRowSucceeded($row), 'journal entry succeeded').to.be.true);
 };
 
 // The text of the journal entry's result details (submission stats, error list).
-const journalDetails = () => {
-  journalFirst().find('button:is([aria-label="Show result details"],[title="Show result details"])').click({ force: true });
-  return cy.get('[role="dialog"]').should('be.visible').invoke('text');
-};
+// Older drawers (fe-core v4) have no details button: their status icon opens a popover.
+const DETAILS_BUTTON = 'button:is([aria-label="Show result details"],[title="Show result details"])';
+const journalDetails = () => journalFirst().then(($row) => {
+  if ($row.find(DETAILS_BUTTON).length) {
+    cy.wrap($row).find(DETAILS_BUTTON).click({ force: true });
+    return cy.get('[role="dialog"]').should('be.visible').invoke('text');
+  }
+  cy.wrap($row).find(JOURNAL_ICON).last().click({ force: true });
+  return cy.get('.MuiPopover-paper').should('be.visible').invoke('text');
+});
 
-const closeDialog = () => cy.get('body').type('{esc}');
+// Closes the details dialog, or the popover (it closes on a click).
+const closeDialog = () => cy.get('body').then(($body) => {
+  const $popover = $body.find('.MuiPopover-paper').filter((_, p) => Cypress.dom.isVisible(p));
+  if ($popover.length) cy.wrap($popover.first()).click();
+  else cy.get('body').type('{esc}');
+});
 
 // Rows (items or services) of the claim page: the first table row holds the headers.
 // Values of the item / service pickers of a claim page table (first row = headers).
 const pickerValues = (header, check) =>
   cy.get('table', { timeout: TIMEOUTS.SERVER_RESULT }).should(($tables) => {
-    const t = [...$tables].find((x) => x.rows[0] && cellText(x.rows[0].cells[0]) === header);
+    const t = childTable($tables, header);
     expect(t, `${header} table`).to.exist;
-    check([...t.querySelectorAll('input[role="combobox"]')].map((i) => i.value));
+    check(pickerInputs(t).map((i) => i.value));
   });
+
+// A button of the claim page header: its label, or on older forms an icon button
+// (Print: ListAlt, Attachments: AttachFile).
+const claimPageButton = (label, icon) => cy.get('button')
+  .should(($buttons) => expect($buttons.filter((_, b) => buttonLabel(b) === label || hasIcon(b, icon)), `"${label}" button`).to.have.length.at.least(1))
+  .then(($buttons) => cy.wrap($buttons.filter((_, b) => buttonLabel(b) === label || hasIcon(b, icon)).first()));
 
 const openClaimPage = (claim) => {
   cy.visit(`${LIST}/claim/${claim.uuid}`);
@@ -390,10 +460,10 @@ const expectClaimRows = (claim, expected) => {
   openClaimPage(claim);
   Object.entries(expected).forEach(([header, rows]) => {
     cy.get('table', { timeout: TIMEOUTS.SERVER_RESULT }).should(($tables) => {
-      const $t = $tables.filter((_, t) => t.rows[0] && cellText(t.rows[0].cells[0]) === header);
-      expect($t.length, `${header} table`).to.eq(1);
-      const names = [...$t[0].rows[0].cells].map(cellText);
-      const found = [...$t[0].rows].slice(1)
+      const t = childTable($tables, header);
+      expect(t, `${header} table`).to.exist;
+      const { names } = t;
+      const found = t.rows
         .map((r) => [...r.cells].map((c) => cellText(c).split('\n')[0].trim()))
         .filter((cells) => cells.length === names.length && cells[0]);
       rows.forEach(([status, reason], i) => {
@@ -411,10 +481,11 @@ const enterClaim = ({ chfId, code, dateFrom, dateTo = dateFrom, dateClaimed = da
   cy.get(':is([aria-label="Create new claim"],[title="Create new claim"])').find('button').should('not.be.disabled').click();
   cy.location('pathname').should('eq', `${LIST}/claim`);
   cy.enterMuiInput('Insurance No.', chfId);
-  cy.selectDateFromCalendar('Date Claimed', dateClaimed);
+  setDateClaimed(dateClaimed);
   cy.selectDateFromCalendar('Visit Date From', dateFrom);
   cy.selectDateFromCalendar('Visit Date To', dateTo);
   cy.chooseMuiAutocomplete('Main Diagnosis', diagnosisCode());
+  chooseClaimProgram();
   cy.enterMuiInput('Claim No.', code);
   services.forEach((m) => pickChild('Service', m.code));
   items.forEach((m) => pickChild('Item', m.code));
@@ -446,56 +517,75 @@ describe('Health Facility Claims (UAT)', () => {
   });
 
   test('Enters a claim (OCM-296)', () => {
-    const code = claimCode('EN');
     insuredFamily(run.refs, run.base).then((fam) => {
-      // An existing claim code, for the uniqueness check.
-      apiClaim(run.refs, { code: claimCode('EX'), insureeId: fam.head.id, items: [run.m.item] }).then((existing) => {
-        openList();
-        cy.chooseMuiSelect('Claim Administrator', claimAdminCode());
-        cy.get(':is([aria-label="Create new claim"],[title="Create new claim"])').find('button').should('not.be.disabled').click();
-        cy.location('pathname').should('eq', `${LIST}/claim`);
-        cy.contains('label', 'Health Facility').siblings('.MuiInputBase-root').find('input').should('include.value', hospitalCode());
-        cy.contains('label', 'Claim Administrator').siblings('.MuiInputBase-root').find('input').should('include.value', claimAdminCode());
+      openList();
+      cy.chooseMuiSelect('Claim Administrator', claimAdminCode());
+      cy.get(':is([aria-label="Create new claim"],[title="Create new claim"])').find('button').should('not.be.disabled').click();
+      cy.location('pathname').should('eq', `${LIST}/claim`);
+      cy.contains('label', 'Health Facility').siblings('.MuiInputBase-root').find('input').should('include.value', hospitalCode());
+      cy.contains('label', 'Claim Administrator').siblings('.MuiInputBase-root').find('input').should('include.value', claimAdminCode());
 
-        cy.enterMuiInput('Insurance No.', fam.head.chfId);
-        cy.selectDateFromCalendar('Date Claimed', D());
-        cy.selectDateFromCalendar('Visit Date From', D());
-        cy.selectDateFromCalendar('Visit Date To', D());
-        cy.chooseMuiAutocomplete('Main Diagnosis', diagnosisCode());
-        cy.contains('Policy Information (Active)').should('exist');
+      cy.enterMuiInput('Insurance No.', fam.head.chfId);
+      setDateClaimed(UI_DAY());
+      cy.selectDateFromCalendar('Visit Date From', UI_DAY());
+      cy.selectDateFromCalendar('Visit Date To', UI_DAY());
+      cy.chooseMuiAutocomplete('Main Diagnosis', diagnosisCode());
+      chooseClaimProgram();
+      // The insuree's active policy: a "Policy Information (Active)" panel, or on older
+      // forms the product row of the insuree's policy (Product Code, Expiry Date).
+      cy.get('body').should(($body) => {
+        const productCode = $body.find('label').filter((_, l) => /^\s*Product Code\b/.test(l.textContent))
+          .siblings('.MuiInputBase-root').find('input').val();
+        expect($body.text().includes('Policy Information (Active)') || !!productCode, 'active policy shown').to.be.true;
+      });
 
-        cy.enterMuiInput('Claim No.', existing.code);
-        cy.contains('Claim code already exists').should('be.visible');
-        cy.enterMuiInput('Claim No.', code);
-        cy.contains('Claim code already exists').should('not.exist');
+      // An existing claim code, for the uniqueness check. Forms with a "Claim Prefix"
+      // save the prefix followed by the typed Claim No.
+      claimPrefix().then((prefix) => {
+        // Claim codes hold at most 20 characters (claim max_claim_length), prefix included:
+        // the typed part keeps the end of the generated code (run id and sequence).
+        const withPrefix = (c) => `${prefix}${c.slice(-Math.min(c.length, 20 - prefix.length))}`;
+        const code = withPrefix(claimCode('EN'));
+        apiClaim(run.refs, { code: withPrefix(claimCode('EX')), insureeId: fam.head.id, items: [run.m.item] }).then((existing) => {
+          cy.enterMuiInput('Claim No.', existing.code.slice(prefix.length));
+          cy.contains(CODE_TAKEN).should('be.visible');
+          cy.enterMuiInput('Claim No.', code.slice(prefix.length));
+          cy.contains(CODE_TAKEN).should('not.exist');
 
-        pickChild('Service', run.m.svc.code);
-        pickChild('Item', run.m.item.code);
-        // Each table appends an empty row once its row is filled.
-        const pickerRows = (header) => cy.get('table').should(($tables) => {
-          const t = [...$tables].find((x) => x.rows[0] && cellText(x.rows[0].cells[0]) === header);
-          const values = [...t.querySelectorAll('input[role="combobox"]')].map((i) => i.value);
-          expect(values, `${header} pickers`).to.have.length(2);
-          expect(values[1], `${header} empty row`).to.eq('');
+          pickChild('Service', run.m.svc.code);
+          pickChild('Item', run.m.item.code);
+          // Each table appends an empty row once its row is filled.
+          const pickerRows = (header) => cy.get('table').should(($tables) => {
+            const values = pickerInputs(childTable($tables, header)).map((i) => i.value);
+            expect(values, `${header} pickers`).to.have.length(2);
+            expect(values[1], `${header} empty row`).to.eq('');
+          });
+          pickerRows('Service');
+          pickerRows('Item');
+          childValue('Service', 0, 'Quantity').should('eq', '1');
+          childValue('Item', 0, 'Quantity').should('eq', '1');
+          childValue('Service', 0, 'Price').should('match', /10/);
+          // The items total ("Total Items"), or on forms without one the claim's Claimed amount.
+          cy.get('body').should(($body) => {
+            const total = $body.find(':contains("Total Items")').last().text();
+            const claimed = $body.find('label').filter((_, l) => /^\s*Claimed\b/.test(l.textContent))
+              .siblings('.MuiInputBase-root').find('input').val();
+            if (total) expect(total).to.contain('10');
+            else expect(claimed, 'Claimed').to.match(/^20(?:[.,]00)?$/);
+          });
+
+          cy.clickSave('Save changes');
+          cy.waitForJournalProgress();
+          expectJournal(`Create Claim - ${code}`);
+
+          openList();
+          search({ status: 'Entered', code });
+          expectRows((rows) => {
+            expect(rows, 'rows').to.have.length(1);
+            expect(rows[0].Status).to.eq('Entered');
+            expect(rows[0].Claimed).to.match(/20[,.]00/);
+          }, code);
         });
-        pickerRows('Service');
-        pickerRows('Item');
-        cy.get('[data-cy="claim-service-0-quantity"]').should('have.value', '1');
-        cy.get('[data-cy="claim-item-0-quantity"]').should('have.value', '1');
-        cy.get('[data-cy="claim-service-0-price"]').invoke('val').should('match', /10/);
-        cy.contains('Total Items').should('contain', '10');
-
-        cy.clickSave('Save changes');
-        cy.waitForJournalProgress();
-        expectJournal(`Create Claim - ${code}`);
-
-        openList();
-        search({ status: 'Entered', code });
-        expectRows((rows) => {
-          expect(rows, 'rows').to.have.length(1);
-          expect(rows[0].Status).to.eq('Entered');
-          expect(rows[0].Claimed).to.match(/20[,.]00/);
-        }, code);
       });
     });
   });
@@ -526,7 +616,8 @@ describe('Health Facility Claims (UAT)', () => {
       search({ status: 'Any' });
       expectRows((rows) => {
         expect(rows.length, 'rows').to.be.greaterThan(0);
-        rows.forEach((r) => expect(r['Health Facility'], r['Claim No.']).to.eq(hospitalCode()));
+        // The facility code, followed by its name on older lists.
+        rows.forEach((r) => expect(r['Health Facility'].split(/\s+/)[0], r['Claim No.']).to.eq(hospitalCode()));
       });
       cy.contains('.paperHeaderTitle, [class*="-paperHeaderTitle-"], .tableTitle h6, [class*="-tableTitle-"] h6', /\d+ Claims Found/).should('exist');
 
@@ -537,7 +628,8 @@ describe('Health Facility Claims (UAT)', () => {
       search({ status: 'Any', chfId: fam.head.chfId });
       expectRows((rows) => {
         expect(rows.map((r) => r['Claim No.']).sort(), 'claims of the insuree').to.deep.eq([entered.code, checked.code].sort());
-        rows.forEach((r) => expect(r.Insuree).to.eq(fam.head.name));
+        // The insuree's name, followed by its number on older lists.
+        rows.forEach((r) => expect([fam.head.name, `${fam.head.name} (${fam.head.chfId})`]).to.include(r.Insuree));
       });
 
       openList();
@@ -574,9 +666,8 @@ describe('Health Facility Claims (UAT)', () => {
       cy.verifyMuiInputValue('Insurance No.', fam.head.chfId);
       cy.verifyMuiInputValue('Claim No.', entered.code);
       cy.contains('label', 'Main Diagnosis').siblings('.MuiInputBase-root').find('input').should('include.value', diagnosisCode());
-      const dmy = (iso) => iso.split('-').reverse().join('-');
       cy.assertMuiDatePickerValue('Visit Date From', dmy(D()));
-      cy.assertMuiDatePickerValue('Date Claimed', dmy(D()));
+      cy.assertMuiDatePickerValue(DATE_CLAIMED, dmy(D()));
       pickerValues('Service', (values) => expect(values.join()).to.contain(run.m.svc.code));
       pickerValues('Item', (values) => expect(values.join()).to.contain(run.m.item.code));
     });
@@ -586,7 +677,14 @@ describe('Health Facility Claims (UAT)', () => {
       cy.window().then((win) => cy.stub(win, 'open').as('windowOpen'));
       search({ status: 'Any', code: entered.code });
       expectRows((rows) => expect(rows).to.have.length(1));
-      cy.clickRowAction(entered.code, 'Open');
+      // The new-tab button: labelled "Open" (tooltip "Open in new tab"), or on older lists
+      // an icon button "Open in new tab" next to an "Open" one that stays in the tab.
+      cy.contains('tbody tr', entered.code).then(($row) => {
+        const iconOnly = $row.find('button').filter((_, b) => !buttonLabel(b)
+          && [b, b.parentElement].some((el) => el.getAttribute('title') === 'Open in new tab'));
+        if (iconOnly.length) cy.wrap(iconOnly.first()).click({ force: true });
+        else cy.clickRowAction(entered.code, 'Open');
+      });
       cy.get('@windowOpen').should('have.been.calledOnce')
         .its('firstCall.args.0').should('contain', `/claim/healthFacilities/claim/${entered.uuid}`);
       // What the new tab shows.
@@ -598,7 +696,7 @@ describe('Health Facility Claims (UAT)', () => {
     test('Prints a claim (OCM-300)', () => {
       cy.intercept('GET', '**/api/claim/print/**').as('print');
       openClaimPage(entered);
-      cy.contains('button', 'Print').click();
+      claimPageButton('Print', 'list_alt').click();
       cy.wait('@print', { timeout: 60000 }).then(({ request, response }) => {
         expect(request.url).to.contain(`uuid=${entered.uuid}`);
         expect(response.statusCode).to.eq(200);
@@ -610,14 +708,14 @@ describe('Health Facility Claims (UAT)', () => {
       const title = `UAT ${runId}`;
       const fileName = `uat-${runId}.pdf`;
       openClaimPage(entered);
-      cy.contains('button', 'Attachs').click();
+      claimPageButton('Attachs', 'attach_file').click();
       cy.get('[role="dialog"]').should('contain', `Attachments of claim ${entered.code}`).within(() => {
         cy.get('tbody tr').should('have.length.at.least', 1);
         // General Type, Predefined Type: the first two selects of the empty row.
-        cy.get('tbody tr').last().find('[role="combobox"]').eq(0).click();
+        cy.get('tbody tr').last().find(SELECT_TRIGGER).eq(0).click();
       });
       cy.contains('[role="listbox"] li', 'FILE').click();
-      cy.get('[role="dialog"] tbody tr').last().find('[role="combobox"]').eq(1).click();
+      cy.get('[role="dialog"] tbody tr').last().find(SELECT_TRIGGER).eq(1).click({ force: true });
       cy.get('[role="listbox"] li').filter(':visible').first().click();
       cy.get('[role="dialog"] table').then(($t) => {
         const titleIdx = [...$t.find('tr').first()[0].cells].findIndex((c) => c.innerText.trim() === 'Title');
@@ -631,7 +729,7 @@ describe('Health Facility Claims (UAT)', () => {
       cy.waitForJournalProgress();
       expectJournal(`Added attachment ${title} (${fileName}) to claim ${entered.code}`.replace(/\s+/g, ' '));
       cy.get('[role="dialog"]').should('contain', fileName);
-      cy.contains('[role="dialog"] tr', fileName).find('.material-symbols-outlined:contains("delete")').should('exist');
+      cy.contains('[role="dialog"] tr', fileName).find('button').should(($b) => expect([...$b].some((b) => hasIcon(b, 'delete')), 'delete button').to.be.true);
       cy.contains('[role="dialog"] button', /close/i).click();
       cy.get('[role="dialog"]').should('not.exist');
 
@@ -642,8 +740,8 @@ describe('Health Facility Claims (UAT)', () => {
       cy.contains('tbody tr', entered.code).contains('button', 'Attachs').should('exist');
 
       openClaimPage(entered);
-      cy.contains('button', 'Attachs').click();
-      cy.contains('[role="dialog"] tr', fileName).find('button:has(.material-symbols-outlined:contains("delete"))').click();
+      claimPageButton('Attachs', 'attach_file').click();
+      cy.contains('[role="dialog"] tr', fileName).find('button').filter((_, b) => hasIcon(b, 'delete')).first().click();
       cy.contains('Delete Claim Attachment').should('be.visible');
       cy.contains('button', 'Ok').click();
       cy.waitForJournalProgress();
@@ -657,11 +755,8 @@ describe('Health Facility Claims (UAT)', () => {
       search({ status: 'Entered', code: codes.length === 1 ? codes[0] : codes[0].slice(0, -1) });
       expectRows((rows) => expect(rows.map((r) => r['Claim No.']).sort()).to.deep.eq([...codes].sort()), codes[0].slice(0, -1));
       selectRows(codes);
-      moreMenu();
-      cy.contains('[role="menuitem"]', 'Submit Selected').should('be.visible');
-      cy.contains('[role="menuitem"]', 'Delete Selected').should('be.visible');
-      cy.contains('[role="menuitem"]', 'Submit All').should('not.exist');
-      cy.contains('[role="menuitem"]', 'Submit Selected').click();
+      expectSearcherActions({ shown: ['Submit Selected', 'Delete Selected'], hidden: ['Submit All'] });
+      chooseAction('Submit Selected');
       cy.waitForJournalProgress();
     };
 
@@ -710,7 +805,7 @@ describe('Health Facility Claims (UAT)', () => {
           expectRows((rows) => {
             expect(rows.map((r) => r['Claim No.'])).to.deep.eq([claim.code]);
             expect(rows[0].Status).to.eq('Rejected');
-            expect(rows[0].Approved).to.match(/^\$?\s*0[,.]00$/);
+            expect(rows[0].Approved).to.match(/^(?:\$|[A-Z]{3,4})?\s*0(?:[,.]00)?$/);
           }, claim.code);
           expectClaimRows(claim, { Service: [['Rejected', '3']], Item: [['Rejected', '3']] });
         });
@@ -929,7 +1024,8 @@ describe('Health Facility Claims (UAT)', () => {
       // `districtHfs` comes from the Admin session; the user below only sees part of it.
       cy.wrap(null).then(() => expect(districtHfs, 'health facilities of the hospital district').to.include(hospitalCode()));
       loginAs();
-      cy.contains('button', 'Claims & Benefits').click();
+      // The main menu entry: "Claims & Benefits", "Claims" on older menus.
+      cy.contains('button', /^\s*Claims(?: & Benefits)?\s*$/).click();
       cy.get('[role="menu"], .MuiPopover-paper, .MuiMenu-paper').filter(':visible').first().should(($menu) => {
         expect($menu.text()).to.contain('Health Facility Claims');
         expect($menu.text()).not.to.contain('Reviews');

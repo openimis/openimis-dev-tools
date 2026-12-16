@@ -62,6 +62,9 @@ module.exports = defineConfig({
       const { backendModules } = await import('./scripts/lib/assembly.mjs')
       const modules = backendModules()
       config.env.backendModules = modules ? [...modules] : null
+      // Care day offset of the claims the specs seed, as for scripts/claim-seed.mjs
+      // (UAT_CLAIM_CARE_DAY=1 on releases without OP-3253, e.g. 24.04).
+      config.env.claimCareDay = Number(process.env.UAT_CLAIM_CARE_DAY ?? 0)
       const readCredentials = () => JSON.parse(fs.readFileSync(path.join(config.fixturesFolder, 'cred.json'), 'utf8'))
       // The UAT baseline (scripts/baseline.mjs) is fetched or created once per Cypress
       // process: the first spec pays for creating it, the others reuse the answer.
