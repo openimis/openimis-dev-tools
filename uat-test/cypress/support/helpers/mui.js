@@ -26,6 +26,11 @@ const SVG_ICONS = {
   delete: { testId: 'DeleteIcon', path: 'M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z' },
   edit: { testId: 'EditIcon', path: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25z' },
   shuffle: { testId: 'ShuffleIcon', path: 'M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41z' },
+  save: { testId: 'SaveIcon', path: 'M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14' },
+  replay: { testId: 'ReplayIcon', path: 'M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6' },
+  check: { testId: 'CheckIcon', path: 'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z' },
+  file_copy: { testId: 'FileCopyIcon', path: 'M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1z' },
+  restore_page: { testId: 'RestorePageIcon', path: 'M14 2H6c-1.1 0-1.99.9-1.99 2L4 20' },
 };
 
 // True when `el` (a button) shows the icon `name` (Material Symbols name, e.g. "more_horiz").

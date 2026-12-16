@@ -10,6 +10,7 @@
 // r1d1 (the clerk is in r1d1; the hospital claim admin in r1d2 is not). Impersonation
 // targets that hospital claim administrator. The last-name filter uses the clerk.
 import { baseline } from '../support/baseline';
+import { SELECT_TRIGGER, hasIcon } from '../support/helpers/mui';
 
 const runId = Date.now().toString(36).slice(-5).toLowerCase();
 const USERS_URL = '/front/admin/users';
@@ -61,9 +62,9 @@ const typeField = (label, value) => {
   field(label).type(value, { force: true, delay: 0 });
 };
 
-// The form FABs are icon-only (Material Symbols span); their tooltip key has no English text.
+// The form FABs are icon-only (Material Symbols span or SVG); their tooltip key has no English text.
 const fab = (icon) => cy.get('button.MuiFab-root', { timeout: TIMEOUT })
-  .filter((_, b) => b.textContent.trim() === icon);
+  .filter((_, b) => hasIcon(b, icon));
 
 const parseCount = (text) => Number(text.match(/([\d,]+) user/)[1].replace(/,/g, ''));
 const resultsTitle = () => cy.contains('.paperHeaderTitle, [class*="-paperHeaderTitle-"], .tableTitle h6, [class*="-tableTitle-"] h6', /[\d,]+ user\(s\) found/, { timeout: TIMEOUT });
@@ -91,7 +92,8 @@ function trackUsersQueries() {
 function clickAndAwaitUsers(buttonText) {
   cy.then(() => {
     const before = usersQueries.sent;
-    cy.contains('button', buttonText).click({ force: true });
+    if (buttonText === 'Search') cy.clickSearch();
+    else cy.contains('button', buttonText).click({ force: true });
     cy.wrap(usersQueries, { timeout: TIMEOUT }).should((q) => {
       expect(q.sent, 'users query sent').to.be.greaterThan(before);
       expect(q.done, 'users query answered').to.eq(q.sent);
@@ -106,8 +108,9 @@ const resetFilters = () => clickAndAwaitUsers('Reset filters');
 // Region is a Select, the other location levels may be Autocompletes.
 function chooseLocationFilter(label, text) {
   cy.contains('label', label).siblings('.MuiInputBase-root').then(($box) => {
-    if ($box.find('div[role="combobox"]').length) {
-      cy.wrap($box).find('div[role="combobox"]').click();
+    const $select = $box.find(SELECT_TRIGGER).filter('div');
+    if ($select.length) {
+      cy.wrap($select.first()).click();
       cy.contains('[role="listbox"] li', text, { timeout: TIMEOUT }).click({ force: true });
     } else {
       chooseAutocomplete(label, text);
@@ -166,7 +169,7 @@ function openNewUser() {
 function saveNewUser() {
   fab('save').should('not.be.disabled').click();
   cy.waitForJournalProgress();
-  cy.get('button').filter((_, b) => b.textContent.trim() === 'replay').first().click({ force: true });
+  cy.get('button').filter((_, b) => hasIcon(b, 'replay')).first().click({ force: true });
   cy.location('pathname', { timeout: TIMEOUT }).should('match', /\/admin\/users\/overview\/.+/);
 }
 
@@ -188,15 +191,31 @@ describe('Administration / Users', () => {
     ['User name', 'Other names', 'Last name', 'Email', 'Phone', 'Birth date'].forEach((header) => {
       cy.contains('table thead th', header);
     });
-    typeField('User name', 'Admin');
+    // A baseline interactive user: the dataset's Admin can be a technical user too
+    // (createsuperuser), and the list leaves technical users out.
+    const clerk = baseline().users.clerk;
+    typeField('User name', clerk.username);
     search();
-    cy.contains('table tbody tr', /^\s*Admin\s*Admin\s*Admin/).within(() => {
-      cy.get('td').eq(0).should('have.text', 'Admin');
-      cy.get('td').eq(1).should('have.text', 'Admin');
-      cy.get('td').eq(2).should('have.text', 'Admin');
+    cy.get('table thead th').then(($ths) => {
+      const column = (label) => $ths.toArray().findIndex((th) => th.textContent.trim().startsWith(label));
+      cy.contains('table tbody tr', clerk.username).within(() => {
+        cy.get('td').eq(column('User name')).should('have.text', clerk.username);
+        cy.get('td').eq(column('Last name')).should('have.text', clerk.lastName);
+        cy.get('td').eq(column('Other names')).should('have.text', clerk.otherNames);
+      });
     });
-    cy.clickRowAction(/^\s*Admin\s*Admin/, 'Open');
-    cy.get('body').type('{esc}');
+    // An "Open" row action where the list has one; older lists open a user on double-click.
+    cy.contains('table tbody tr', clerk.username).then(($row) => {
+      const hasAction = $row.find('button').toArray().some((b) => hasIcon(b, 'more_horiz')
+        || [b, b.parentElement].some((el) => [el.getAttribute('title'), el.getAttribute('aria-label')].includes('Open')));
+      if (hasAction) {
+        cy.clickRowAction(clerk.username, 'Open');
+        cy.get('body').type('{esc}');
+      } else {
+        cy.wrap($row).dblclick();
+        cy.location('pathname', { timeout: TIMEOUT }).should('match', /\/admin\/users\/overview\/.+/);
+      }
+    });
   });
 
   it('Filters users by role (OCM-1154)', () => {
@@ -232,10 +251,12 @@ describe('Administration / Users', () => {
       resetFilters();
       countShould((n) => expect(n).to.eq(all));
 
-      typeField('User name', 'Admin');
+      // A part of a baseline user name (Admin can be a technical user, left out of the list).
+      const part = baseline().users.clerk.username.slice(0, 3);
+      typeField('User name', part);
       search();
       usernameCells().should('have.length.greaterThan', 0)
-        .each(($td) => expect($td.text().toLowerCase()).to.contain('admin'));
+        .each(($td) => expect($td.text().toLowerCase()).to.contain(part.toLowerCase()));
 
       resetFilters();
       const clerkLastName = baseline().users.clerk.lastName;
