@@ -12,6 +12,7 @@
 // baseline regions r1 and r2 (another region than this tree; no coherence with it).
 // The duplicate-code check reuses r1's code. No demo region is required.
 import { baseline } from '../support/baseline';
+import { LIST_ITEM_BUTTON, PAPER, PAPER_TITLE, hasIcon } from '../support/helpers/mui';
 
 const runId = Date.now().toString(36).slice(-5).toUpperCase();
 const code = (suffix) => `U${runId}${suffix}`; // at most 8 characters
@@ -72,9 +73,9 @@ function dropLocation(locationCode) {
   });
 }
 
-const panel = (title) => cy.contains('.paperHeaderTitle, [class*="-paperHeaderTitle-"]', new RegExp(`^\\s*${title}\\s*$`), { timeout: TIMEOUT })
-  .closest('.paper');
-const row = (title, text) => panel(title).contains('.MuiListItemButton-root', text, { timeout: TIMEOUT });
+const panel = (title) => cy.contains(PAPER_TITLE, new RegExp(`^\\s*${title}\\s*$`), { timeout: TIMEOUT })
+  .closest(PAPER);
+const row = (title, text) => panel(title).contains(LIST_ITEM_BUTTON, text, { timeout: TIMEOUT });
 const rowItem = (title, text) => row(title, text).closest('li');
 
 // The child panel lists exactly the children of the selected parent. The page
@@ -85,7 +86,7 @@ function shouldListOnlyChildrenOf(title, parentCode) {
     .then((parent) => gql(`{ locations(parent_Uuid: "${parent.uuid}") { edges { node { code name } } } }`))
     .then((data) => {
       const expected = data.locations.edges.map(({ node }) => label(node));
-      panel(title).find('.MuiListItemButton-root', { timeout: TIMEOUT }).should(($rows) => {
+      panel(title).find(LIST_ITEM_BUTTON, { timeout: TIMEOUT }).should(($rows) => {
         const shown = [...$rows].map((r) => r.innerText);
         expect(shown, `${title} under ${parentCode}`).to.have.length(expected.length);
         shown.forEach((text) => expect(expected.some((e) => text.includes(e)), text).to.be.true);
@@ -100,18 +101,19 @@ function openPath(...labels) {
   row('Regions', baseline().locations.r1.dashLabel);
   labels.forEach((label, level) => {
     row(PANELS[level], label).click();
-    row(PANELS[level], label).should('have.class', 'Mui-selected');
+    // The click has taken effect once the next panel lists this location's children
+    // (the selected row's highlight is checked once, in OCM-344).
     if (PANELS[level + 1]) shouldListOnlyChildrenOf(PANELS[level + 1], label.split(' - ')[0]);
   });
 }
 
 const clickPanelAdd = (title) => panel(title).find(':is(.paperHeader,[class*="-paperHeader-"]) button')
-  .filter((_, b) => b.textContent.trim() === 'add')
+  .filter((_, b) => hasIcon(b, 'add'))
   .first()
   .click();
 
 const clickRowIcon = (title, text, icon) => rowItem(title, text).find('button')
-  .filter((_, b) => b.textContent.trim() === icon)
+  .filter((_, b) => hasIcon(b, icon))
   .first()
   .click();
 
@@ -134,7 +136,7 @@ function saveDialog() {
 
 // Picks a value in an MUI Select of the open dialog, found by the id of its label.
 function chooseDialogSelect(labelId, optionText) {
-  dialog().find(`[role="combobox"][aria-labelledby~="${labelId}"]`).click();
+  dialog().find(`:is([role="combobox"],[aria-haspopup="listbox"])[aria-labelledby~="${labelId}"]`).click();
   cy.contains('[role="listbox"] li', optionText).click();
 }
 
@@ -201,13 +203,15 @@ describe('Administration / Locations', () => {
 
   it('Creates a District (OCM-344)', () => {
     openPath(label(tree.region));
-    panel('Districts').find('.MuiListItemButton-root').should('have.length', 0);
+    panel('Districts').find(LIST_ITEM_BUTTON).should('have.length', 0);
     clickPanelAdd('Districts');
     dialog().should('contain', 'New District');
     fillLocationDialog(tree.district);
     saveDialog();
     openPath(label(tree.region));
     row('Districts', label(tree.district));
+    // The selected region is highlighted (last: the district above is needed by the next cases).
+    row('Regions', label(tree.region)).should('have.class', 'Mui-selected');
   });
 
   it('Modifies a District (OCM-345)', () => {
