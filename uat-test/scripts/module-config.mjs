@@ -16,7 +16,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { missingModules } from "./lib/assembly.mjs";
+import { ASSEMBLY_DIR, missingModules } from "./lib/assembly.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const PINNED_PROFILE = path.join(ROOT, "uat", "module-config.pinned.json");
@@ -55,12 +55,21 @@ export class AdminClient {
       const [k, ...v] = pair.split("=");
       this.cookies.set(k.trim(), v.join("="));
     }
+    this.last = { urlPath, status: res.status };
     return { status: res.status, location: res.headers.get("location"), text: await res.text() };
   }
 
   csrfFrom(html) {
     const m = html.match(/name="csrfmiddlewaretoken" value="([^"]+)"/);
-    if (!m) throw new Error("No CSRF token in admin page");
+    if (!m) {
+      const { urlPath, status } = this.last ?? {};
+      throw new Error(
+        `No CSRF token in admin page ${urlPath ?? ""} (HTTP ${status ?? "?"})` +
+          (status === 404
+            ? `: its module is not installed on the backend under test. Check that the module list comes from that assembly (UAT_ASSEMBLY=${ASSEMBLY_DIR}).`
+            : ""),
+      );
+    }
     return m[1];
   }
 

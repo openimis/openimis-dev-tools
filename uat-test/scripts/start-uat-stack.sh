@@ -31,6 +31,9 @@ FRONTEND_PORT="${UAT_FRONTEND_PORT:-3001}"
 FRONTEND_MODE="${UAT_FRONTEND_MODE:-}"
 LOG_DIR="$UAT_DIR/logs"
 mkdir -p "$LOG_DIR"
+# The runner (run-uat.mjs, cypress.config.js) reads the assembly this stack runs from
+# here when UAT_ASSEMBLY is not set in its own shell (scripts/lib/assembly.mjs).
+echo "$DEV_TOOLS" >"$LOG_DIR/stack-assembly"
 
 pids=()
 cleanup() { [ ${#pids[@]} -gt 0 ] && kill "${pids[@]}" 2>/dev/null || true; }

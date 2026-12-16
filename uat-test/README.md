@@ -78,8 +78,9 @@ configuration (pin it once with `node scripts/module-config.mjs pin`).
 
 The suite runs against any openIMIS checkout with the dev-tools layout (`backend/`,
 `frontend/`, `backend-packages/`...), e.g. a country assembly on an older release.
-Point the scripts at it with `UAT_ASSEMBLY` (default: the dev-tools checkout around
-`uat-test/`):
+Point the scripts at it with `UAT_ASSEMBLY` (default: the assembly the running stack was
+started with, recorded by `start-uat-stack.sh` in `logs/stack-assembly`, else the dev-tools
+checkout around `uat-test/`):
 
 ```bash
 export UAT_ASSEMBLY=/path/to/assembly
