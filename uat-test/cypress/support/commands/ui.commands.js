@@ -145,7 +145,10 @@ export function registerUiCommands() {
     const pad = (n) => String(n).padStart(2, '0');
     const expected = `${pad(day)}-${pad(month + 1)}-${year}`;
 
-    fieldLabel(label, options).parent().then(($wrap) => {
+    // options.field: a function yielding the field's wrapper (the label's parent), for a
+    // field the page label lookup cannot single out (e.g. inside a dialog).
+    const wrapOf = () => (options.field ? options.field() : fieldLabel(label, options).parent());
+    wrapOf().then(($wrap) => {
       const isV7 = $wrap.find('.MuiPickersSectionList-root, button[aria-label^="Choose date"]').length > 0;
 
       const cfg = isV7
@@ -154,7 +157,7 @@ export function registerUiCommands() {
           scope: '.MuiPickerPopper-root',
           // Found again rather than through $wrap: the form may re-render the field
           // (and detach $wrap) once its record has loaded.
-          open: () => fieldLabel(label, options).parent().find('button[aria-label^="Choose date"]').click(),
+          open: () => wrapOf().find('button[aria-label^="Choose date"]').click(),
           headerText: '.MuiPickersCalendarHeader-label',
           prev: '.MuiPickersArrowSwitcher-previousIconButton',
           next: '.MuiPickersArrowSwitcher-nextIconButton',
@@ -260,7 +263,7 @@ export function registerUiCommands() {
   Cypress.Commands.add('assertMuiDatePickerValue', (label, value, options = {}) => {
     // One retried assertion on a fresh query: MUI X 9 replaces the field's section
     // list when the loaded entity arrives, detaching an element found earlier.
-    fieldLabel(label, options).parent().should(($wrap) => {
+    (options.field ? options.field() : fieldLabel(label, options).parent()).should(($wrap) => {
       const $sections = $wrap.find('.MuiPickersSectionList-root');
       const shown = $sections.length ? $sections.first().text() : $wrap.find('input').first().val();
       expect(shown, `${label} value`).to.eq(value);

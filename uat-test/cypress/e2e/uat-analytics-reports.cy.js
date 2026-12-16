@@ -1,4 +1,5 @@
 import { baseline } from '../support/baseline';
+import { SELECT_TRIGGER } from '../support/helpers/mui';
 
 // UAT: Analytics / Reports (OCM-327, 328, 774..789).
 //
@@ -11,11 +12,35 @@ const TODAY = new Date();
 const FIRST_OF_MONTH = new Date(TODAY.getFullYear(), TODAY.getMonth(), 1);
 
 const dialog = () => cy.get('[role="dialog"]').filter(':visible').last();
-const labelRe = (label) => new RegExp(`^\\s*${label}[\\s\\u2009*]*$`);
+// Some assemblies show a report parameter by its untranslated key (e.g.
+// "ClaimsOverviewReport.dateStart", "ClaimsPrimaryOperationalIndicators.year"): the key of
+// the field's English label is accepted too, and the label case is ignored ("Date from").
+const LABEL_KEYS = {
+  'Date From': 'dateStart|dateFrom', 'Date To': 'dateEnd|dateTo', 'From Date': 'dateFrom|dateStart',
+  'To Date': 'dateTo|dateEnd', From: 'dateFrom|dateStart', To: 'dateTo|dateEnd', Region: 'region',
+  District: 'district', Insuree: 'insuree', Product: 'product', Officer: 'officer', Year: 'year',
+  // A location parameter is labelled by its level when it is a single-level picker.
+  Location: 'location', 'Location|Region|District|Municipality': 'location|region|district|municipality',
+};
+// Same parameter, other English wording.
+const LABEL_ALIASES = { 'From Date': 'Date From', 'Date From': 'From Date', 'To Date': 'Date To', 'Date To': 'To Date' };
+const labelRe = (label) => {
+  const key = LABEL_KEYS[label];
+  const alias = LABEL_ALIASES[label] ? `|${LABEL_ALIASES[label]}` : '';
+  return new RegExp(`^\\s*(?:${label}${alias}${key ? `|\\w+\\.(?:${key})` : ''})[\\s\\u2009*]*$`, 'i');
+};
 const fieldIn = (label) => dialog().contains('label', labelRe(label)).parent();
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const pad = (n) => String(n).padStart(2, '0');
 const pickDate = (label, date) => {
+  fieldIn(label).then(($field) => {
+    if ($field.find('button[aria-label^="Choose date"]').length) pickDateInPopper(label, date);
+    // Legacy (MUI v4) picker: a modal calendar opened from the input.
+    else cy.selectDateFromCalendar(String(label), `${pad(date.getDate())}-${pad(date.getMonth() + 1)}-${date.getFullYear()}`, { field: () => fieldIn(label) });
+  });
+};
+const pickDateInPopper = (label, date) => {
   fieldIn(label).find('button[aria-label^="Choose date"]').click();
   const header = '.MuiPickerPopper-root .MuiPickersCalendarHeader-label';
   const target = `${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
@@ -41,10 +66,12 @@ const dateRange = (from, to) => {
 
 // A Select (combobox div) or an Autocomplete (input typed to narrow the options).
 const choose = (label, value) => {
-  fieldIn(label).find('[role="combobox"]').first().then(($field) => {
+  // A MUI v4 Autocomplete input carries no combobox role.
+  fieldIn(label).find(`${SELECT_TRIGGER}, input.MuiAutocomplete-input`).first().then(($field) => {
     if ($field.is('input')) {
-      cy.wrap($field).clear({ force: true }).type(value ?? '', { force: true });
-      if (!value) cy.wrap($field).click({ force: true });
+      cy.wrap($field).clear({ force: true });
+      if (value) cy.wrap($field).type(value, { force: true });
+      else cy.wrap($field).click({ force: true });
     } else {
       cy.wrap($field).click();
     }
@@ -74,7 +101,20 @@ const pickInsuree = (label, chfId) => {
 
 // The Location field is a LocationCascader (rc-cascader, no combobox role): open it and
 // take the first location of the first level (changeOnSelect makes it a valid pick).
-const pickLocation = (label) => {
+// Where the report takes a single location level instead, the field is an Autocomplete
+// labelled by the level (District, Municipality), searched by name: the baseline location
+// of that level is typed (r1d1 for a district, r1d1m1 for a municipality).
+const LOCATION = 'Location|Region|District|Municipality';
+const pickLocation = () => fieldIn(LOCATION).then(($field) => {
+  const level = $field.children('label').text();
+  if (!/location/i.test(level)) {
+    const { locations } = baseline();
+    const loc = /municipality/i.test(level) ? locations.r1d1m1 : /region/i.test(level) ? locations.r1 : locations.r1d1;
+    choose(LOCATION, loc.name);
+    fieldIn(LOCATION).find('input').first().should(($input) => expect($input.val(), 'location picked').to.not.be.empty);
+  } else pickCascader(LOCATION);
+});
+const pickCascader = (label) => {
   fieldIn(label).find('input').first().click({ force: true });
   cy.get('.openimis-location-cascader-dropdown .rc-cascader-menu-item', { timeout: 15000 })
     .filter(':visible').first().click();
@@ -142,11 +182,10 @@ const REPORTS = [
     fill: () => dateRange('Date From', 'Date To') },
   { ocm: 783, title: 'Generates the insurees pending enrollment report', description: 'Insurees pending enrollment', name: 'insurees_pending_enrollment',
     fill: () => {
-      // The date and officer labels are untranslated keys (InsureePendingEnrollmentReport.*).
       // Officer r1d1 is the insured family's officer (district r1d1).
-      dateRange('(?:From Date|InsureePendingEnrollmentReport.dateFrom)', '(?:To Date|InsureePendingEnrollmentReport.dateTo)');
-      choose('(?:Officer|InsureePendingEnrollmentReport.officer)', baseline().users.officerR1d1.code);
-      pickLocation('Location');
+      dateRange('From Date', 'To Date');
+      choose('Officer', baseline().users.officerR1d1.code);
+      pickLocation();
     } },
   { ocm: 782, title: 'Generates the payment category overview report', description: 'Payment category overview', name: 'payment_category_overview',
     fill: () => dateRange('Date From', 'Date To') },
@@ -159,7 +198,7 @@ const REPORTS = [
   { ocm: 778, title: 'Generates the registers status report', description: 'Registers status', name: 'registers_status',
     fill: () => {} },
   { ocm: 776, title: 'Generates the enrolled families report', description: 'Enrolled families', name: 'enrolled_families',
-    fill: () => { pickLocation('Location'); dateRange('From Date', 'To Date'); } },
+    fill: () => { pickLocation(); dateRange('From Date', 'To Date'); } },
   { ocm: 775, title: 'Generates the contributions distribution report', description: 'Contributions distribution', name: 'contributions_distribution',
     fill: () => { choose('Product', baseline().products.basic.code); choose('Year', String(TODAY.getFullYear())); } },
   { ocm: 327, title: 'Generates the product sales report', description: 'Product sales', name: 'product_sales',
@@ -174,7 +213,7 @@ describe('UAT Analytics - Reports', () => {
   REPORTS.forEach(({ ocm, title, description, name, fill }) => {
     it(`${title} (OCM-${ocm})`, () => {
       openReport(description);
-      cy.get(`span:is([aria-label="${name}"],[title="${name}"])`).should('exist');
+      cy.get(`:is(span,svg):is([aria-label="${name}"],[title="${name}"])`).should('exist');
       fill();
       generateAndCheck(name);
     });
