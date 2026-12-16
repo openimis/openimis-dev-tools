@@ -127,7 +127,8 @@ const addToGrid = (kind, codes) => {
   openTab(kind === 'items' ? 'Medical Items' : 'Medical Services');
   // An assembly whose language pack blanks the label shows the key (ItemsOrServicesGrid.addServicesButton).
   const add = kind === 'items' ? 'Add Items' : 'Add Services';
-  cy.contains('button', new RegExp(`^(?:${add}|ItemsOrServicesGrid\\.add${kind}Button)$`, 'i')).click();
+  // Not anchored: the button also holds its icon's glyph name.
+  cy.contains('button', new RegExp(`${add}|ItemsOrServicesGrid\\.add${kind}Button`, 'i')).click();
   codes.forEach((code) => {
     // The dialog's picker shows no placeholder: take its (only) input.
     cy.get('[role="dialog"] input').first().clear().type(code);
