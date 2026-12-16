@@ -37,24 +37,33 @@ export function registerUiCommands() {
   });
 
   Cypress.Commands.add('chooseMuiSelect', (label, value) => {
-    // A Select (combobox / button div) or an Autocomplete input (no role in MUI v4).
-    cy.contains('label', label, { matchCase: false })
-      .siblings('.MuiInputBase-root')
-      .find('[role="combobox"], [role="button"], input.MuiAutocomplete-input')
-      .first()
-      .then(($field) => {
+    // A Select (combobox / button div), else an Autocomplete input (no role in MUI v4).
+    const root = () => cy.contains('label', label, { matchCase: false }).siblings('.MuiInputBase-root');
+    root()
+      .should(($root) => expect($root.find('[role="combobox"], [role="button"], input.MuiAutocomplete-input').length, `${label} field`).to.be.above(0))
+      .then(($root) => {
+        const $roles = $root.find('[role="combobox"], [role="button"]');
+        const $field = ($roles.length ? $roles : $root.find('input.MuiAutocomplete-input')).first();
         if ($field.is('input')) {
-          cy.wrap($field).clear({ force: true }).type(value, { force: true });
+          // Found again for typing: clearing can make the picker re-render its input.
+          const input = () => root().find('input').first();
+          input().clear({ force: true });
+          input().type(value, { force: true });
         } else {
           // Forced: a v4 select with a clear button has the button over its middle.
           cy.wrap($field).click({ force: true });
         }
       });
 
-    // The open listbox: the last visible one (a closed v4 select can leave its own mounted).
-    const visible = ($l) => $l.filter((_, l) => Cypress.dom.isVisible(l));
-    cy.get('[role="listbox"]').should(($l) => expect(visible($l).length, 'open listbox').to.be.above(0))
-      .then(($l) => cy.wrap(visible($l).last()).contains('li', value, { matchCase: false }).click({ force: true }));
+    // An option of the open listbox: visible ones only (a closed v4 select can leave its
+    // listbox mounted), queried again until found (a listbox may re-render as options load).
+    // `value`: a RegExp, or text matched regardless of case.
+    const matches = value instanceof RegExp
+      ? (text) => value.test(text.trim())
+      : (text) => text.toLowerCase().includes(String(value).toLowerCase());
+    const options = ($li) => $li.filter((_, li) => Cypress.dom.isVisible(li) && matches(li.textContent));
+    cy.get('[role="listbox"] li').should(($li) => expect(options($li).length, `option ${value} for ${label}`).to.be.above(0))
+      .then(($li) => cy.wrap(options($li).first()).click({ force: true }));
   });
 
   Cypress.Commands.add('assertMuiInput', (label, value, inputTag = 'input') => {
