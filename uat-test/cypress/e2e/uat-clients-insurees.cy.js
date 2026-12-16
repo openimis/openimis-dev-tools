@@ -114,7 +114,7 @@ const fillInsuree = (i) => {
 
 // Adds a contribution of `amount` to the selected policy and confirms the dialog.
 const addContribution = (amount, receiptNo) => {
-  cy.get('[aria-label="Add new contribution"]').click({ force: true });
+  cy.get(':is([aria-label="Add new contribution"],[title="Add new contribution"])').click({ force: true });
   cy.pickTodayInDatePicker('Payment Date');
   cy.chooseMuiSelect('Payer', refs().payerName);
   cy.chooseMuiSelect('Payment Type', 'Cash');
@@ -150,7 +150,7 @@ describe('Clients / Insurees', () => {
     const { villageLabel, product, officerCode } = refs();
 
     cy.visit('/front/insuree/families');
-    cy.get('[aria-label="Create new Family"]').find('button').click({ force: true });
+    cy.get(':is([aria-label="Create new Family"],[title="Create new Family"])').find('button').click({ force: true });
     cy.url().should('include', '/insuree/family');
     cy.chooseMuiSelect('Village', villageLabel);
     cy.chooseMuiSelect('Family Type', 'Household');

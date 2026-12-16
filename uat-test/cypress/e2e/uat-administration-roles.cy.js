@@ -50,12 +50,12 @@ const fab = (icon) => cy.get('button.MuiFab-root', { timeout: TIMEOUT })
 // The two permission lists of the role page: available first, chosen second.
 const availableList = () => cy.get('ul.list', { timeout: TIMEOUT }).eq(0);
 const chosenList = () => cy.get('ul.list', { timeout: TIMEOUT }).eq(1);
-const itemTexts = ($items) => $items.toArray().map((li) => li.querySelector('.listItemText')?.textContent.trim());
-const permissionItems = (list) => list().find('li').filter((_, li) => !!li.querySelector('.listItemText'));
+const itemTexts = ($items) => $items.toArray().map((li) => li.querySelector(':is(.listItemText,[class*="-listItemText-"])')?.textContent.trim());
+const permissionItems = (list) => list().find('li').filter((_, li) => !!li.querySelector(':is(.listItemText,[class*="-listItemText-"])'));
 
 function moveFirstPermission(fromList) {
   return permissionItems(fromList).first().then(($li) => {
-    const text = $li.find('.listItemText').text().trim();
+    const text = $li.find(':is(.listItemText,[class*="-listItemText-"])').text().trim();
     cy.wrap($li).find('button').click();
     return cy.wrap(text);
   });

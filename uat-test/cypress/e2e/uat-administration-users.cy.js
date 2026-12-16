@@ -66,7 +66,7 @@ const fab = (icon) => cy.get('button.MuiFab-root', { timeout: TIMEOUT })
   .filter((_, b) => b.textContent.trim() === icon);
 
 const parseCount = (text) => Number(text.match(/([\d,]+) user/)[1].replace(/,/g, ''));
-const resultsTitle = () => cy.contains('.paperHeaderTitle, .tableTitle h6', /[\d,]+ user\(s\) found/, { timeout: TIMEOUT });
+const resultsTitle = () => cy.contains('.paperHeaderTitle, [class*="-paperHeaderTitle-"], .tableTitle h6, [class*="-tableTitle-"] h6', /[\d,]+ user\(s\) found/, { timeout: TIMEOUT });
 // Waits for a loaded, non-empty result list and yields its count.
 const resultsCount = () => resultsTitle()
   .should(($title) => expect(parseCount($title.text()), 'users found').to.be.greaterThan(0))
@@ -282,7 +282,7 @@ describe('Administration / Users', () => {
     });
     fab('save').should('not.be.disabled');
 
-    cy.get('[aria-label="toggle password visibility"]').first().click();
+    cy.get(':is([aria-label="toggle password visibility"],[title="toggle password visibility"])').first().click();
     field('New Password').should('have.attr', 'type', 'text')
       .invoke('val')
       .should('match', /[a-z]/)

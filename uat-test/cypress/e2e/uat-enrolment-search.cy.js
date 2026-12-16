@@ -4,7 +4,7 @@
 // the premium ensureBaseline paid on the insured family's policy. No region-r2 record.
 import { baseline } from '../support/baseline';
 
-const searcherTitle = (regex) => cy.contains('.paperHeaderTitle, .tableTitle h6, h6', regex);
+const searcherTitle = (regex) => cy.contains('.paperHeaderTitle, [class*="-paperHeaderTitle-"], .tableTitle h6, [class*="-tableTitle-"] h6, h6', regex);
 const resultCount = (regex) => searcherTitle(regex).invoke('text').then((t) => Number(t.replace(/[,.\s]/g, '').match(/\d+/)[0]));
 
 // Clicks Search and waits for the searcher's query to come back.

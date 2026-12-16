@@ -96,7 +96,7 @@ const save = (code) => {
   cy.clickSave('Save changes');
   cy.waitForJournalProgress();
   cy.get('.MuiDrawer-paperAnchorRight li.jrnlItem, .MuiDrawer-anchorRight .MuiDrawer-paper li.jrnlItem').first().should('contain', code)
-    .find('.jrnlIcon').should('contain', 'check_circle');
+    .find(':is(.jrnlIcon,[class*="-jrnlIcon-"])').should('contain', 'check_circle');
 };
 
 describe('Test for claim restoration', () => {

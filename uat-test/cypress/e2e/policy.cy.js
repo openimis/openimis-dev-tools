@@ -86,7 +86,7 @@ const payPremium = (head, policy, premium) => {
   goToExistingFamilyForm(head);
   selectPolicy(policy);
 
-  cy.get('[aria-label="Add new contribution"]').click({ force: true });
+  cy.get(':is([aria-label="Add new contribution"],[title="Add new contribution"])').click({ force: true });
 
   cy.chooseMuiDatePicker('Payment Date', premium.paymentDate);
   cy.chooseMuiSelect('Payer', premium.payer);

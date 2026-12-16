@@ -51,7 +51,7 @@ const setAdminLanguage = (code) => {
 const openAccountMenu = () => {
   cy.get('button[aria-haspopup="true"]')
     .filter((_, b) => [...b.querySelectorAll('[class*="material-symbols"]')].some((s) => s.textContent.trim() === 'account_circle')
-      || b.matches('[aria-label="My account"]'))
+      || b.matches(':is([aria-label="My account"],[title="My account"])'))
     .first()
     .click();
   cy.get('[role="menu"]').should('be.visible');

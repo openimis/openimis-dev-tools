@@ -1,19 +1,27 @@
 // Second frontend dev server for UAT, next to the regular one: same assembly and
-// modules (../frontend/vite.config.js, which the openIMIS generators rewrite, so it
+// modules (<assembly>/frontend/vite.config.js, which the openIMIS generators rewrite, so it
 // is wrapped rather than copied) on another port, with /api sent to the UAT backend.
 //
 //   cd ../frontend && npx vite --config ../uat-test/vite.uat.config.mjs
 //
 // UAT_FRONTEND_PORT (default 3001) and UAT_API_TARGET (default http://localhost:8001)
 // override the defaults.
+import { createRequire } from "node:module";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import baseConfig from "../frontend/vite.config.js";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const UAT_DIR = path.dirname(fileURLToPath(import.meta.url));
+// The assembly is UAT_ASSEMBLY when set (see scripts/lib/assembly.mjs), else the
+// dev-tools checkout around uat-test. Its vite.config.js is loaded by Vite itself (it
+// uses __dirname, which only Vite's config bundling provides), with the assembly's own
+// Vite: uat-test has none, and a static import would always resolve next to uat-test.
+const FRONTEND_DIR = path.join(path.resolve(process.env.UAT_ASSEMBLY ?? path.join(UAT_DIR, "..")), "frontend");
+const { loadConfigFromFile } = await import(
+  pathToFileURL(createRequire(path.join(FRONTEND_DIR, "package.json")).resolve("vite")).href
+);
 
-export default (env) => {
-  const config = baseConfig(env);
+export default async (env) => {
+  const { config } = await loadConfigFromFile(env, path.join(FRONTEND_DIR, "vite.config.js"), FRONTEND_DIR);
   const port = Number(process.env.UAT_FRONTEND_PORT ?? 3001);
   const apiTarget = process.env.UAT_API_TARGET ?? "http://localhost:8001";
   const proxy = {

@@ -45,7 +45,7 @@ const goToProductList = () => {
 
 const goToNewProductForm = () => {
   goToProductList();
-  cy.get('[aria-label="Add new product"]').click();
+  cy.get(':is([aria-label="Add new product"],[title="Add new product"])').click();
 };
 
 const goToExistingProductForm = (product) => {
@@ -175,7 +175,7 @@ const verifyProductDetails = (product, updatedData = null) => {
 const searchProductByCode = (code) => {
   cy.enterMuiInput('Code', code, 'input');
   cy.contains('button', 'Search').click({ force: true });
-  cy.contains('.paperHeaderTitle, .tableTitle h6', /^\s*[01] Products\s*$/, { timeout: TIMEOUTS.BACKEND_VALIDATION });
+  cy.contains('.paperHeaderTitle, [class*="-paperHeaderTitle-"], .tableTitle h6, [class*="-tableTitle-"] h6', /^\s*[01] Products\s*$/, { timeout: TIMEOUTS.BACKEND_VALIDATION });
 };
 
 const verifyProductRemoved = (product) => {

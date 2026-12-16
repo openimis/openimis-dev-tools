@@ -56,7 +56,12 @@ module.exports = defineConfig({
     defaultCommandTimeout: 5000,
     taskTimeout: timeoutMinutes * 60 * 1000 + 10,
     downloadsFolder: 'cypress/downloads',
-    setupNodeEvents(on, config) {
+    async setupNodeEvents(on, config) {
+      // Backend modules of the assembly under test (scripts/lib/assembly.mjs), for
+      // itWithModules() in support/modules.js; null when unknown (everything applies).
+      const { backendModules } = await import('./scripts/lib/assembly.mjs')
+      const modules = backendModules()
+      config.env.backendModules = modules ? [...modules] : null
       const readCredentials = () => JSON.parse(fs.readFileSync(path.join(config.fixturesFolder, 'cred.json'), 'utf8'))
       // The UAT baseline (scripts/baseline.mjs) is fetched or created once per Cypress
       // process: the first spec pays for creating it, the others reuse the answer.
@@ -176,6 +181,7 @@ module.exports = defineConfig({
           return null;
         }
       })
+      return config
     },
   },
 })

@@ -1,4 +1,5 @@
 import { baseline } from '../support/baseline';
+import { hasModules, itWithModules } from '../support/modules';
 
 // UAT: Benefit Plan / Payment Plan — creation of payment plans per calculation rule.
 // Product-type plans use baseline products (national, no district — read when the
@@ -119,20 +120,20 @@ const planCode = (prefix) => `${prefix}${runId}`;
 describe('UAT Benefit Plan - Payment Plans', () => {
   before(() => {
     cy.login();
-    seedProgram();
+    if (hasModules('social_protection')) seedProgram();
   });
 
   after(() => {
     cy.login();
     created.forEach((code) => cy.deletePaymentPlan(code, { useCodeFilter: true }));
-    deleteProgram();
+    if (hasModules('social_protection')) deleteProgram();
   });
 
   beforeEach(() => {
     cy.login();
   });
 
-  it('creates a Program payment plan with the social protection rule (OCM-1227)', () => {
+  itWithModules(['social_protection', 'calcrule_social_protection'], 'creates a Program payment plan with the social protection rule (OCM-1227)', () => {
     const plan = { code: planCode('PPCT'), name: `UAT PP Cash Transfer ${runId}` };
     cy.openCreatePaymentPlan();
     cy.chooseMuiSelect('Type', 'Program');

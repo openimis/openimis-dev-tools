@@ -152,7 +152,7 @@ const rowAction = (rowText, label) => cy.contains('tbody tr', rowText).should('e
 const fab = (label) => cy.get(`:is([aria-label="${label}"],[title="${label}"])`).first()
   .then(($el) => ($el.is('button') ? $el : $el.find('button').first()));
 
-const searcherTitle = (regex) => cy.contains('.paperHeaderTitle, .tableTitle h6, h6', regex);
+const searcherTitle = (regex) => cy.contains('.paperHeaderTitle, [class*="-paperHeaderTitle-"], .tableTitle h6, [class*="-tableTitle-"] h6, h6', regex);
 
 const searchContract = (contract) => {
   cy.visit('/front/contracts');

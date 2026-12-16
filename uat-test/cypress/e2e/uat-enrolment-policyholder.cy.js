@@ -161,7 +161,7 @@ const firstRow = () => cy.get('tbody tr', { timeout: TIMEOUTS.SERVER_RESULT }).f
 const firstRowAction = (label) => firstRow().find(`:is([aria-label="${label}"],[title="${label}"])`).first()
   .then(($el) => cy.wrap($el.is('button, a') ? $el : $el.find('button, a').first()).click({ force: true }));
 
-const searcherTitle = (regex) => cy.contains('.paperHeaderTitle, .tableTitle h6, h6', regex);
+const searcherTitle = (regex) => cy.contains('.paperHeaderTitle, [class*="-paperHeaderTitle-"], .tableTitle h6, [class*="-tableTitle-"] h6, h6', regex);
 const countOf = (regex) => searcherTitle(regex).invoke('text').then((t) => Number(t.match(/\d+/)[0]));
 
 const openPolicyHolder = (ph) => {

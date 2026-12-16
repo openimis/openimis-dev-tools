@@ -74,6 +74,56 @@ When several people or agents write specs at once, run them through
 (each takes 1-2 GB), keeps earlier screenshots, and does not re-pin the module
 configuration (pin it once with `node scripts/module-config.mjs pin`).
 
+## Other assemblies (country forks, older releases)
+
+The suite runs against any openIMIS checkout with the dev-tools layout (`backend/`,
+`frontend/`, `backend-packages/`...), e.g. a country assembly on an older release.
+Point the scripts at it with `UAT_ASSEMBLY` (default: the dev-tools checkout around
+`uat-test/`):
+
+```bash
+export UAT_ASSEMBLY=/path/to/assembly
+scripts/setup-demo-db.sh --from-db test_imis   # copy its own dev database, then migrate
+UAT_DB_NAME=demo_imis scripts/start-uat-stack.sh
+node scripts/run-uat.mjs --base-url http://localhost:3001
+```
+
+- **Which specs apply** comes from the assembly's `backend/openimis.json`:
+  `uat/spec-modules.json` lists the backend modules each spec needs, and a spec needing
+  a module the assembly does not install is not run; its UAT cases are reported as
+  *not installed*. Within a spec, `itWithModules([...], title, fn)`
+  (`cypress/support/modules.js`) skips a single test. The baseline leaves out what it
+  cannot create (individuals, activity, task groups), and pinned module configurations
+  (`uat/module-config.pinned.json`) apply only when their modules are installed
+  (`requires`, or the entry's own module for a backend configuration).
+- **Database.** `setup-demo-db.sh` uses the assembly's db container
+  (`<assembly folder>-db-1`). An image whose init scripts hold only the schema (no
+  Admin, no migration records) cannot be replayed: `--from-db NAME` copies an existing
+  database of the server instead. Owner statements naming roles of another server are
+  dropped, sequences behind their table's ids are moved up, and Admin gets the Django
+  superuser flag only on cores that have the column (older ones derive it from the IMIS
+  Administrator role).
+- **Create React App frontend** (no `frontend/vite.config.js`): `start-uat-stack.sh`
+  starts the react-scripts dev server on `UAT_FRONTEND_PORT+1` behind
+  `scripts/serve-front.mjs` (`/api` to the UAT backend; CRA's own proxy is fixed to
+  package.json `proxy`). A production build would rename the fe-core styles `jss<n>`, and
+  specs select some of them: selectors match both forms (`:is(.paperHeaderTitle,
+  [class*="-paperHeaderTitle-"])`). `UAT_FRONTEND_MODE=build` serves a react-scripts build.
+- **Required fields of the assembly.** Fields the specs and seed scripts do not send are
+  added from the baseline by `scripts/lib/input-defaults.mjs`, both to `Api.mutate` and to
+  every GraphQL `cy.request` (`support/csrf.js`). With the `program` module (Cameroon CSU),
+  items, services, products and claims get the baseline program `BLPRG01`; the user
+  running the suite is added to it (products and claims are scoped by program), and
+  baseline health facilities and users get it too.
+- **Missing reference data** is created: location codes fall back to 8 characters
+  (`BL1111` for r1d1m1v1) where the API caps them, and the Claim Administrator and Clerk
+  roles are created with the demo dataset's rights when the database lacks them.
+- **Claim checks** on a release without OP-3253 (e.g. 24.04) need `UAT_CLAIM_CARE_DAY=1`:
+  an item or service created today is otherwise not yet valid on a care date of today.
+- **No Xvfb on the machine**: run the runner in the Cypress image, e.g.
+  `podman run --rm --network host --security-opt label=disable -v /mnt/data:/mnt/data -w $PWD
+  -e UAT_ASSEMBLY --entrypoint node docker.io/cypress/included:15.21.1 scripts/run-uat.mjs --base-url http://localhost:3001`.
+
 ## Mapping Cypress tests to UAT cases
 
 A Cypress test covers a UAT case when its title contains `OCM-<id>`, e.g.

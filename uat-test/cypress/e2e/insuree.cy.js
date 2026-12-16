@@ -55,7 +55,7 @@ const goToInsureeList = () => goToSubMenu('Insurees and Policies', 'Insurees');
 
 const goToNewInsureeForm = () => {
   goToInsureeList();
-  cy.get('[aria-label="Create new Insuree"]').click();
+  cy.get(':is([aria-label="Create new Insuree"],[title="Create new Insuree"])').click();
 };
 
 const goToExistingInsureeForm = (insuree) => {
@@ -166,7 +166,7 @@ const goToExistingFamilyForm = (head) => {
 const goToNewFamilyForm = () => {
   goToFamilyList();
 
-  cy.get('[aria-label="Create new Family"]')
+  cy.get(':is([aria-label="Create new Family"],[title="Create new Family"])')
     .find('button')
     .click({ force: true });
 };

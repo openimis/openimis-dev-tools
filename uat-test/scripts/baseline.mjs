@@ -25,6 +25,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Api, dayOffset, decodeId } from "./lib/api.mjs";
+import { hasModules } from "./lib/assembly.mjs";
 import { connect as connectAdmin } from "./module-config.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -120,6 +121,10 @@ const FAMILIES = {
 
 const ACTIVITY = "Baseline community work";
 
+// Assemblies with the "program" module (Cameroon CSU) require a program on items,
+// services, products and claims, and scope health facilities and users by program.
+const PROGRAM = { code: "BLPRG01", name: "Baseline Health Programme" };
+
 // Individuals (social protection), uploaded once from cypress/fixtures/individuals.csv.
 const INDIVIDUALS_SOURCE = "uat-baseline-individuals";
 const INDIVIDUALS_GROUP_PREFIX = "BL";
@@ -147,13 +152,28 @@ async function ensure(what, find, create) {
 
 // --- locations ------------------------------------------------------------------
 
+// Older releases cap location codes at 8 characters: there the code is the alias's
+// digits after "BL" (r1d1m1v1 -> BL1111), still unique in the fixed tree.
+const shortLocationCode = (alias) => `BL${alias.replace(/\D/g, "")}`;
+
 async function ensureLocations(api) {
   const locations = {};
-  for (const [alias, code, name, type, parent] of LOCATIONS) {
-    const find = () => api.first(`query($c: String!) { locations(code: $c) { edges { node { id uuid code name type } } } }`, { c: code });
-    const node = await ensure(`location ${code}`, find, () =>
-      api.mutate("createLocation", "CreateLocationMutationInput", {
-        code, name, type, ...(parent ? { parentUuid: locations[parent].uuid } : {}),
+  for (const [alias, longCode, name, type, parent] of LOCATIONS) {
+    const codes = [longCode, shortLocationCode(alias)];
+    const find = async () => {
+      for (const c of codes) {
+        const node = await api.first(`query($c: String!) { locations(code: $c) { edges { node { id uuid code name type } } } }`, { c });
+        if (node) return node;
+      }
+      return null;
+    };
+    const create = (code) => api.mutate("createLocation", "CreateLocationMutationInput", {
+      code, name, type, ...(parent ? { parentUuid: locations[parent].uuid } : {}),
+    });
+    const node = await ensure(`location ${longCode}`, find, () =>
+      create(longCode).catch((e) => {
+        if (!/over_max_length/.test(e.message)) throw e;
+        return create(codes[1]);
       }));
     locations[alias] = {
       alias, id: decodeId(node.id), uuid: node.uuid, code: node.code, name: node.name, type: node.type, parent,
@@ -185,9 +205,43 @@ export function resolveCsvLocations(csv, locations) {
   })].join("\n");
 }
 
+// --- program (program module) -------------------------------------------------------
+
+async function ensureProgram(api) {
+  const find = () => api.first(`query($c: String!) { program(code: $c) { edges { node { idProgram code nameProgram } } } }`, { c: PROGRAM.code });
+  const node = await ensure(`program ${PROGRAM.code}`, find, () =>
+    api.mutate("createProgram", "CreateProgramMutationInput", { code: PROGRAM.code, nameProgram: PROGRAM.name }));
+  return { id: Number(node.idProgram), code: node.code, name: node.nameProgram };
+}
+
+// The program module scopes products (and claims) to the programs of the user: the
+// user running the suite must belong to the baseline program. Done through the Django
+// admin of Program (its "user" list), not updateUser, which rewrites every user field.
+async function ensureProgramMember(api, admin, program) {
+  const { user } = await api.query("{ user { iUser { id } } }");
+  const iUserId = String(decodeId(user.iUser.id));
+  const pagePath = `/api/admin/program/program/${program.id}/change/`;
+  const page = await admin.request(pagePath);
+  if (page.status !== 200) throw new Error(`Cannot open ${pagePath} (HTTP ${page.status})`);
+  const select = page.text.match(/<select name="user"[\s\S]*?<\/select>/)?.[0] ?? "";
+  const members = [...select.matchAll(/<option value="(\d+)" selected>/g)].map((m) => m[1]);
+  if (members.includes(iUserId)) return;
+  log(`adding the suite's user to program ${program.code}`);
+  const value = (name) => page.text.match(new RegExp(`name="${name}"(?: value="([^"]*)")?`))?.[1] ?? "";
+  const form = [
+    ["csrfmiddlewaretoken", admin.csrfFrom(page.text)],
+    ...["code", "nameProgram", "validityDateFrom_0", "validityDateFrom_1", "validityDateTo_0", "validityDateTo_1"]
+      .map((name) => [name, value(name)]),
+    ...[...members, iUserId].map((id) => ["user", id]),
+    ["_save", "Save"],
+  ];
+  const res = await admin.request(pagePath, { method: "POST", form });
+  if (res.status !== 302) throw new Error(`Cannot add user ${iUserId} to program ${program.code} (HTTP ${res.status})`);
+}
+
 // --- medical --------------------------------------------------------------------
 
-async function ensureMedical(api) {
+async function ensureMedical(api, program) {
   const ensureOne = async (kind, spec) => {
     const isItem = kind === "item";
     const find = () => api.first(
@@ -203,6 +257,7 @@ async function ensureMedical(api) {
         price: spec.price,
         patientCategories: ["ADULT", "MINOR", "MALE", "FEMALE"],
         ...(isItem ? {} : { level: "C", category: spec.category ?? null, packagetype: "S" }),
+        ...(program ? { program: program.id } : {}),
       }));
     return { kind, id: decodeId(node.id), uuid: node.uuid, code: node.code, name: node.name, price: node.price, label: `${node.code} ${node.name}` };
   };
@@ -265,7 +320,7 @@ async function ensurePricelist(api, kind, name, district, medicals) {
   return { id: decodeId(node.id), uuid: node.uuid, name: node.name, pricelistDate: node.pricelistDate, locationUuid: district.uuid };
 }
 
-async function ensureHealthFacilities(api, locations, medical) {
+async function ensureHealthFacilities(api, locations, medical, program) {
   const facilities = {};
   for (const [role, spec] of Object.entries(HEALTH_FACILITIES)) {
     const district = locations[spec.district];
@@ -285,6 +340,7 @@ async function ensureHealthFacilities(api, locations, medical) {
         locationId: district.id,
         itemsPricelistId: itemsPricelist.id,
         servicesPricelistId: servicesPricelist.id,
+        ...(program ? { program: [program.id] } : {}),
       }));
     facilities[role] = {
       role, id: decodeId(node.id), uuid: node.uuid, code: node.code, name: node.name, careType: node.careType, level: node.level,
@@ -296,11 +352,28 @@ async function ensureHealthFacilities(api, locations, medical) {
 
 // --- users ----------------------------------------------------------------------
 
+// Rights of the standard system roles the baseline users get (as in the demo dataset),
+// for a database that lacks them (e.g. a country database with its own roles only):
+// the role is then created as a custom role with these rights.
+const STANDARD_ROLE_RIGHTS = {
+  "Claim Administrator": [111001, 111002, 111004, 111005, 111006, 111007],
+  Clerk: [101001, 101002, 101003, 101004, 101101, 101102, 101103, 101104, 101105,
+    101201, 101202, 101203, 101204, 101205, 101301, 101302, 101303, 101304],
+};
+
 async function roleIds(api, names = []) {
   const ids = [];
   for (const name of names) {
-    const { role } = await api.query(`query($n: String!) { role(name_Icontains: $n) { edges { node { id name } } } }`, { n: name });
-    const node = role.edges.map((e) => e.node).find((n) => n.name.toLowerCase() === name.toLowerCase());
+    const find = async () => {
+      const { role } = await api.query(`query($n: String!) { role(name_Icontains: $n) { edges { node { id name } } } }`, { n: name });
+      return role.edges.map((e) => e.node).find((n) => n.name.toLowerCase() === name.toLowerCase()) ?? null;
+    };
+    let node = await find();
+    if (!node && STANDARD_ROLE_RIGHTS[name]) {
+      node = await ensure(`role ${name}`, find, () => api.mutate("createRole", "CreateRoleMutationInput", {
+        name, isSystem: false, isBlocked: false, rightsId: STANDARD_ROLE_RIGHTS[name],
+      }));
+    }
     if (!node) throw new Error(`Role "${name}" not found`);
     ids.push(decodeId(node.id));
   }
@@ -314,21 +387,26 @@ const villagesOf = (locations, districtAlias) =>
 // the Relay global id is "UserGQLType:<uuid>".
 const userPk = (relayId) => Buffer.from(relayId, "base64").toString().split(":").slice(1).join(":");
 
-async function ensureUsers(api, locations, facilities) {
+async function ensureUsers(api, locations, facilities, program) {
   const users = {};
   for (const [role, spec] of Object.entries(USERS)) {
     const find = () => api.first(`query($u: String!) { users(username: $u) { edges { node { id username iUser { id } } } } }`, { u: spec.username });
     const node = await ensure(`user ${spec.username}`, find, async () => {
       const isOfficer = spec.types.includes("OFFICER");
       await api.mutate("createUser", "CreateUserMutationInput", {
+        // As fe-admin sends it on a creation; some cores read it unconditionally.
+        uuid: null,
         username: spec.username,
         otherNames: spec.otherNames,
         lastName: spec.lastName,
+        // Required by some cores (mutation.user_no_email_provided); unique per user.
+        email: `${spec.username.toLowerCase()}@example.org`,
         language: "en",
         userTypes: spec.types,
         ...(spec.types.includes("INTERACTIVE") ? { password: PASSWORD, roles: await roleIds(api, spec.roles) } : {}),
         ...(spec.districts ? { districts: spec.districts.map((d) => locations[d].id) } : {}),
         ...(spec.hf ? { healthFacilityId: facilities[spec.hf].id } : {}),
+        ...(program ? { programs: [program.id] } : {}),
         ...(isOfficer ? {
           locationId: locations[spec.district].id,
           villageIds: villagesOf(locations, spec.district).map((v) => v.id),
@@ -366,7 +444,7 @@ const FULL_COVER = {
   ...Object.fromEntries(["Adult", "Child", "AdultR", "ChildR", "AdultE", "ChildE"].map((s) => [`limit${s}`, "100.00"])),
 };
 
-async function ensureProducts(api, medical) {
+async function ensureProducts(api, medical, program) {
   const products = {};
   for (const [role, spec] of Object.entries(PRODUCTS)) {
     const find = () => api.first(`query($c: String!) { products(code: $c) { edges { node { id uuid code name } } } }`, { c: spec.code });
@@ -381,6 +459,7 @@ async function ensureProducts(api, medical) {
         lumpSum: spec.lumpSum,
         items: medical.items.map((m) => ({ itemUuid: m.uuid, ...FULL_COVER })),
         services: medical.services.map((m) => ({ serviceUuid: m.uuid, ...FULL_COVER })),
+        ...(program ? { program: program.id } : {}),
       }));
     products[role] = { role, id: decodeId(node.id), uuid: node.uuid, code: node.code, name: node.name, lumpSum: spec.lumpSum, label: `${node.code} ${node.name}` };
   }
@@ -439,14 +518,14 @@ async function ensureFamilies(api, locations, users, products) {
     const village = locations[spec.village];
     await ensure(`family of ${spec.head.chfId}`, () => insureeNode(api, spec.head.chfId), () =>
       api.mutate("createFamily", "CreateFamilyMutationInput", {
-        locationId: village.id, poverty: false, headInsuree: { ...spec.head, head: true },
+        locationId: village.id, poverty: false, headInsuree: { ...spec.head, cardIssued: false, head: true },
       }));
     const head = await insureeNode(api, spec.head.chfId);
     const family = { id: decodeId(head.family.id), uuid: head.family.uuid, headChfId: head.chfId };
     const members = [];
     for (const m of spec.members ?? []) {
       const node = await ensure(`insuree ${m.chfId}`, () => insureeNode(api, m.chfId), () =>
-        api.mutate("createInsuree", "CreateInsureeMutationInput", { ...m, familyId: family.id, head: false }));
+        api.mutate("createInsuree", "CreateInsureeMutationInput", { ...m, cardIssued: false, familyId: family.id, head: false }));
       members.push({ id: decodeId(node.id), uuid: node.uuid, chfId: node.chfId, otherNames: node.otherNames, lastName: node.lastName, genderId: m.genderId, dob: m.dob });
     }
     let policy = null;
@@ -568,7 +647,12 @@ const sourcesOf = (group) => JSON.parse(group.jsonExt || "{}").task_sources ?? [
 const executorsOf = (group) => group.taskexecutorSet.edges.map((e) => relayUuid(e.node.user.id));
 
 async function listTaskGroups(api) {
-  const { taskGroup } = await api.query(`{ taskGroup(isDeleted: false, first: 100) { edges { node { ${TASK_GROUP_FIELDS} } } } }`);
+  const list = (fields) => api.query(`{ taskGroup(isDeleted: false, first: 100) { edges { node { ${fields} } } } }`);
+  // tasks_management before threshold completion (e.g. v1.1) has no threshold field.
+  const { taskGroup } = await list(TASK_GROUP_FIELDS).catch((e) => {
+    if (!/Cannot query field "threshold"/.test(e.message)) throw e;
+    return list(TASK_GROUP_FIELDS.replace(" threshold", ""));
+  });
   return taskGroup.edges.map((e) => e.node);
 }
 
@@ -595,7 +679,8 @@ async function unbindExtraSources(api, wanted) {
 }
 
 async function ensureTaskGroups(api, credentials) {
-  const user = await api.one(`query($u: String) { users(username: $u, first: 1) { edges { node { id } } } }`, { u: credentials.username });
+  // The logged-in user (credentials.username): older cores' users(username:) leaves it out.
+  const { user } = await api.query("{ user { id } }");
   const adminId = relayUuid(user.id);
   const sourcesFor = new Map(TASK_GROUPS.map((g) => [g.code, g.taskSources]));
   await unbindExtraSources(api, (group) => sourcesFor.get(group.code) ?? []);
@@ -618,11 +703,13 @@ async function ensureTaskGroups(api, credentials) {
 
 // The server's own bindings, saved by run-uat.mjs before the baseline changes them.
 export async function backupTaskSources(baseUrl, credentials) {
+  if (!hasModules("tasks_management")) return [];
   const api = await new Api(baseUrl, "UAT baseline").login(credentials);
   return (await listTaskGroups(api)).map((g) => ({ uuid: g.uuid, code: g.code, taskSources: sourcesOf(g) }));
 }
 
 export async function restoreTaskSources(baseUrl, credentials, saved) {
+  if (!hasModules("tasks_management")) return;
   const api = await new Api(baseUrl, "UAT restore").login(credentials);
   const before = new Map(saved.map((g) => [g.uuid, g.taskSources]));
   await unbindExtraSources(api, (group) => before.get(group.uuid) ?? []);
@@ -639,19 +726,23 @@ export async function ensureBaseline(baseUrl, credentials) {
   const api = await new Api(baseUrl, "UAT baseline").login(credentials);
   const admin = await connectAdmin(baseUrl, credentials);
   const locations = await ensureLocations(api);
-  const medical = await ensureMedical(api);
+  const program = hasModules("program") ? await ensureProgram(api) : null;
+  if (program) await ensureProgramMember(api, admin, program);
+  const medical = await ensureMedical(api, program);
   const diagnoses = await ensureDiagnoses(api);
-  const healthFacilities = await ensureHealthFacilities(api, locations, medical);
-  const users = await ensureUsers(api, locations, healthFacilities);
-  const products = await ensureProducts(api, medical);
+  const healthFacilities = await ensureHealthFacilities(api, locations, medical, program);
+  const users = await ensureUsers(api, locations, healthFacilities, program);
+  const products = await ensureProducts(api, medical, program);
   const payer = await ensurePayer(api, locations);
   const families = await ensureFamilies(api, locations, users, products);
-  const activity = await ensureActivity(admin);
-  const individuals = await ensureIndividuals(api, admin, locations);
-  const taskGroups = await ensureTaskGroups(api, credentials);
+  // Parts for modules the assembly does not install (scripts/lib/assembly.mjs) are left
+  // out: null in the answer, and the specs using them do not run there.
+  const activity = hasModules("social_protection") ? await ensureActivity(admin) : null;
+  const individuals = hasModules("individual") ? await ensureIndividuals(api, admin, locations) : null;
+  const taskGroups = hasModules("tasks_management") ? await ensureTaskGroups(api, credentials) : null;
   log(`ready in ${Math.round((Date.now() - started) / 1000)} s`);
   return {
-    locations, items: medical.items, services: medical.services, diagnoses, healthFacilities, users, products, payer,
+    locations, program, items: medical.items, services: medical.services, diagnoses, healthFacilities, users, products, payer,
     families, activity, individuals, taskGroups,
   };
 }
