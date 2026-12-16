@@ -54,7 +54,7 @@ export function registerUiCommands() {
     // The open listbox: the last visible one (a closed v4 select can leave its own mounted).
     const visible = ($l) => $l.filter((_, l) => Cypress.dom.isVisible(l));
     cy.get('[role="listbox"]').should(($l) => expect(visible($l).length, 'open listbox').to.be.above(0))
-      .then(($l) => cy.wrap(visible($l).last()).contains('li', value).click({ force: true }));
+      .then(($l) => cy.wrap(visible($l).last()).contains('li', value, { matchCase: false }).click({ force: true }));
   });
 
   Cypress.Commands.add('assertMuiInput', (label, value, inputTag = 'input') => {

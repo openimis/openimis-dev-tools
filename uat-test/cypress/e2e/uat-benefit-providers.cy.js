@@ -1,4 +1,5 @@
 import { baseline } from '../support/baseline';
+import { LIST_ITEM_BUTTON, SELECT_TRIGGER } from '../support/helpers/mui';
 
 // UAT: Benefit Plan / Providers / Health facilities (OCM-358..361).
 // Every health facility and price list used here is created by the spec (codes unique
@@ -12,6 +13,9 @@ import { baseline } from '../support/baseline';
 // district's price lists and village r1d2m1v1. Region r2 is the incoherent other region.
 
 const runId = Date.now().toString(36).slice(-5).toUpperCase();
+// The health facility's price list pickers: "Services Pricelist" or "Services Price List".
+const SERVICES_PL = /Services Price ?[Ll]ist/;
+const ITEMS_PL = /Items Price ?[Ll]ist/;
 const today = new Date().toISOString().slice(0, 10);
 
 // District-level price lists: the HF form only offers the lists of the selected district.
@@ -157,7 +161,7 @@ describe('Benefit Plan - Providers - Health facilities', () => {
 
     cy.visit('/front/location/healthFacilities');
     cy.waitForSearcherLoaded();
-    cy.get('.fab button').click();
+    cy.get(':is(.fab,[class*="-fab-"]) button').click();
     cy.location('pathname').should('eq', '/front/location/healthFacility');
     cy.assertSaveDisabled();
 
@@ -173,40 +177,40 @@ describe('Benefit Plan - Providers - Health facilities', () => {
     cy.assertSaveEnabled();
 
     // Price list pickers only offer the lists of the selected district.
-    ['Services Pricelist', 'Items Pricelist'].forEach((label) => {
-      cy.contains('label', label).siblings('.MuiInputBase-root').find('[role="combobox"]').click();
+    [SERVICES_PL, ITEMS_PL].forEach((label) => {
+      cy.contains('label', label).siblings('.MuiInputBase-root').find(SELECT_TRIGGER).first().click();
       cy.get('[role="listbox"]').should(($list) => {
         const options = $list.find('li').toArray().map((li) => li.textContent.trim());
-        const kind = label.startsWith('Services') ? 'SPL' : 'IPL';
-        expect(options, label).to.include.members([`UAT HF ${kind} A ${runId}`, `UAT HF ${kind} B ${runId}`]);
+        const kind = label === SERVICES_PL ? 'SPL' : 'IPL';
+        expect(options, String(label)).to.include.members([`UAT HF ${kind} A ${runId}`, `UAT HF ${kind} B ${runId}`]);
         // Lists of the district, its region or national ones are valid. Region r2 is not,
         // nor is another district of region r1 (the hospital's lists, and list C).
         const otherHf = B.healthFacilities.otherHospital;
         const hospital = B.healthFacilities.hospital;
-        const otherList = label.startsWith('Services') ? otherHf.servicesPricelist.name : otherHf.itemsPricelist.name;
-        const hospitalList = label.startsWith('Services') ? hospital.servicesPricelist.name : hospital.itemsPricelist.name;
+        const otherList = label === SERVICES_PL ? otherHf.servicesPricelist.name : otherHf.itemsPricelist.name;
+        const hospitalList = label === SERVICES_PL ? hospital.servicesPricelist.name : hospital.itemsPricelist.name;
         expect(
           options.filter((o) => o.includes(B.locations.r2.name) || o === otherList),
-          `${label}: lists of another region`,
+          `${String(label)}: lists of another region`,
         ).to.be.empty;
-        expect(options, `${label}: list of another district`).not.to.include(`UAT HF ${kind} C ${runId}`);
-        expect(options, `${label}: hospital list is district r1d2`).not.to.include(hospitalList);
+        expect(options, `${String(label)}: list of another district`).not.to.include(`UAT HF ${kind} C ${runId}`);
+        expect(options, `${String(label)}: hospital list is district r1d2`).not.to.include(hospitalList);
       });
-      cy.contains('[role="listbox"] li', `UAT HF ${label.startsWith('Services') ? 'SPL' : 'IPL'} A ${runId}`).click();
+      cy.contains('[role="listbox"] li', `UAT HF ${label === SERVICES_PL ? 'SPL' : 'IPL'} A ${runId}`).click();
     });
 
     // Catchments: region > district > municipality, then a percentage per village.
-    catchmentRow(region.dashLabel).find('.MuiListItemButton-root').click();
-    catchmentRow(district.dashLabel).find('.MuiListItemButton-root').click();
-    catchmentRow(municipalityA.dashLabel).find('.MuiListItemButton-root').click();
+    catchmentRow(region.dashLabel).find(LIST_ITEM_BUTTON).click();
+    catchmentRow(district.dashLabel).find(LIST_ITEM_BUTTON).click();
+    catchmentRow(municipalityA.dashLabel).find(LIST_ITEM_BUTTON).click();
     catchmentInput(villageA.dashLabel).clear();
     catchmentInput(villageA.dashLabel).type('50');
-    catchmentRow(municipalityB.dashLabel).find('.MuiListItemButton-root').click();
+    catchmentRow(municipalityB.dashLabel).find(LIST_ITEM_BUTTON).click();
     catchmentInput(villageB.dashLabel).clear();
     catchmentInput(villageB.dashLabel).type('30');
-    catchmentRow(municipalityA.dashLabel).find('.MuiListItemButton-root').click();
+    catchmentRow(municipalityA.dashLabel).find(LIST_ITEM_BUTTON).click();
     catchmentInput(villageA.dashLabel).should('have.value', '50');
-    catchmentRow(municipalityB.dashLabel).find('.MuiListItemButton-root').click();
+    catchmentRow(municipalityB.dashLabel).find(LIST_ITEM_BUTTON).click();
     catchmentInput(villageB.dashLabel).should('have.value', '30');
 
     cy.clickSave();
@@ -237,7 +241,9 @@ describe('Benefit Plan - Providers - Health facilities', () => {
     const expectEveryRow = (text) =>
       resultRows().should(($rows) => {
         expect($rows.length, 'result rows').to.be.above(0);
-        $rows.toArray().forEach((row) => expect(row.innerText, `row ${row.innerText.split('\t')[0]}`).to.include(text));
+        // A read-only picker cell (Care Type on older lists) keeps its text in an input.
+        const rowText = (row) => [row.innerText, ...[...row.querySelectorAll('input')].map((i) => i.value)].join('\t');
+        $rows.toArray().forEach((row) => expect(rowText(row), `row ${row.innerText.split('\t')[0]}`).to.include(text));
       });
     const search = () => {
       cy.clickSearch();
@@ -318,22 +324,22 @@ describe('Benefit Plan - Providers - Health facilities', () => {
     cy.openRowByValue(hfModify.code);
     cy.contains(`Health Facility ${hfModify.code}`).should('be.visible');
     cy.verifyMuiInputValue('Name', hfModify.name);
-    cy.assertMuiSelectValue('Services Pricelist', priceLists.servicesA.name);
-    cy.assertMuiSelectValue('Items Pricelist', priceLists.itemsA.name);
+    cy.assertMuiSelectValue(SERVICES_PL, priceLists.servicesA.name);
+    cy.assertMuiSelectValue(ITEMS_PL, priceLists.itemsA.name);
 
     // Other price lists of the same district.
-    cy.chooseMuiSelect('Services Pricelist', priceLists.servicesB.name);
-    cy.chooseMuiSelect('Items Pricelist', priceLists.itemsB.name);
-    cy.assertMuiSelectValue('Services Pricelist', priceLists.servicesB.name);
-    cy.assertMuiSelectValue('Items Pricelist', priceLists.itemsB.name);
+    cy.chooseMuiSelect(SERVICES_PL, priceLists.servicesB.name);
+    cy.chooseMuiSelect(ITEMS_PL, priceLists.itemsB.name);
+    cy.assertMuiSelectValue(SERVICES_PL, priceLists.servicesB.name);
+    cy.assertMuiSelectValue(ITEMS_PL, priceLists.itemsB.name);
 
     // New district: its price lists, then catchments in its villages.
     chooseLocation('District', district.label);
-    cy.chooseMuiSelect('Services Pricelist', priceLists.servicesC.name);
-    cy.chooseMuiSelect('Items Pricelist', priceLists.itemsC.name);
-    catchmentRow(region.dashLabel).find('.MuiListItemButton-root').click();
-    catchmentRow(district.dashLabel).find('.MuiListItemButton-root').click();
-    catchmentRow(municipality.dashLabel).find('.MuiListItemButton-root').click();
+    cy.chooseMuiSelect(SERVICES_PL, priceLists.servicesC.name);
+    cy.chooseMuiSelect(ITEMS_PL, priceLists.itemsC.name);
+    catchmentRow(region.dashLabel).find(LIST_ITEM_BUTTON).click();
+    catchmentRow(district.dashLabel).find(LIST_ITEM_BUTTON).click();
+    catchmentRow(municipality.dashLabel).find(LIST_ITEM_BUTTON).click();
     catchmentInput(village.dashLabel).clear();
     catchmentInput(village.dashLabel).type('40');
 
@@ -365,8 +371,8 @@ describe('Benefit Plan - Providers - Health facilities', () => {
     cy.verifyMuiInputValue('Email', updated.email);
     cy.assertMuiSelectValue('Health Facility Level', 'Dispensary');
     cy.assertMuiSelectValue('Care Type', 'Out - Patient');
-    cy.assertMuiSelectValue('Services Pricelist', priceLists.servicesC.name);
-    cy.assertMuiSelectValue('Items Pricelist', priceLists.itemsC.name);
+    cy.assertMuiSelectValue(SERVICES_PL, priceLists.servicesC.name);
+    cy.assertMuiSelectValue(ITEMS_PL, priceLists.itemsC.name);
     hfNode(hfModify.code).then((nodes) => {
       const hf = nodes.find((n) => !n.validityTo);
       expect(hf.location.code).to.eq(district.code);
